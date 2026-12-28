@@ -221,18 +221,15 @@ sealed class Face : Control
         if (open == 1) return;
         g.ScaleTransform(Width / 256f, Height / 256f);
         using var skin = new SolidBrush(Skin);
-        using var ink = new SolidBrush(Ink);
-        using var lid = new Pen(Ink, 8) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round };
-        foreach (var x in new[] { 98, 158 })
+        using var half = new Pen(Ink, 26) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round };
+        using var lid = new Pen(Ink, 10) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round };
+        foreach (var x in new[] { 89, 141 })
         {
-            Oval(g, skin, x, 126, 23, 27);
-            if (open == 0) { g.DrawBezier(lid, x - 17, 130, x - 6, 137, x + 6, 137, x + 17, 130); continue; }
-            Oval(g, Brushes.White, x, 127, 21, 25 * open);
-            Oval(g, ink, x + 5, 129, 12, 15 * open);
+            g.FillRectangle(skin, x - 4, 94, 34, 60);
+            if (open == 0) g.DrawLine(lid, x + 1, 129, x + 25, 129); // shut
+            else g.DrawLine(half, x + 13, 124, x + 13, 134);
         }
     }
-
-    static void Oval(Graphics g, Brush b, float x, float y, float rx, float ry) => g.FillEllipse(b, x - rx, y - ry, 2 * rx, 2 * ry);
     protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(int action, int a, ref bool value, int b);
 }
