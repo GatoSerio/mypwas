@@ -29,6 +29,8 @@ if (Test-Path dist) { Remove-Item dist -Recurse -Force }
 $dotnet = (Get-Command dotnet -ErrorAction Ignore)?.Source ?? "$env:ProgramFiles\dotnet\dotnet.exe"
 Invoke-Step { & $dotnet publish src -c Release -p:RestoreLockedMode=true -v q --nologo -o $out }
 Compress-Archive "$out\*" $zip
+$setup = Join-Path $PSScriptRoot 'dist\setup'
+Invoke-Step { & $dotnet build setup -c Release -p:RestoreLockedMode=true "-p:Version=$Version" "-p:Package=$zip" -v q --nologo -o $setup }
 & (Join-Path $PSScriptRoot 'sign-release.ps1') $Version $zip
 
 $before = $env:GH_TOKEN
@@ -38,6 +40,6 @@ try {
     if (git status --porcelain) { Invoke-Step { git commit -aqm "Versão $Version" } }
     Invoke-Step { git tag "v$Version" }
     Invoke-Step { git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push -q origin main "v$Version" }
-    Invoke-Step { gh release create "v$Version" $zip "$zip.sig" --repo $repo --title "MyPWAs $Version" --notes $Notes }
+    Invoke-Step { gh release create "v$Version" $zip "$zip.sig" (Join-Path $setup 'MyPWAs-Setup.exe') --repo $repo --title "MyPWAs $Version" --notes $Notes }
 }
 finally { $env:GH_TOKEN = $before }

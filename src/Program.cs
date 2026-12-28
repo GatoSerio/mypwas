@@ -24,9 +24,10 @@ static class Program
         if (args.Contains("--install") || args.Contains("--uninstall"))
         {
             ApplicationConfiguration.Initialize();
-            try { if (args.Contains("--install")) Installer.Install(); else Installer.Uninstall(); }
+            try { if (args.Contains("--install")) { Store.FirstLanguage(Value("--language")); Installer.Install(); } else Installer.Uninstall(); }
             catch (Exception e)
             {
+                Environment.ExitCode = 1;
                 Log.Write("instalador: " + e);
                 if (!Store.Isolated) MessageBox.Show(L.T("Não foi possível concluir.", "That did not work.") + "\n\n" + e.Message, "MyPWAs");
             }

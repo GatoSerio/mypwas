@@ -93,6 +93,12 @@ static class Store
         Extensions = Read<List<ExtensionInfo>>(ExtensionsFile) ?? [];
     }
 
+    /// <summary>The installer's language, unless there is already something here to keep.</summary>
+    public static void FirstLanguage(string? language)
+    {
+        if (language is "pt" or "en" && !File.Exists(SettingsFile) && !File.Exists(File_)) Change(s => s.Language = language);
+    }
+
     static T? Read<T>(string path) where T : class
     {
         if (!File.Exists(path)) return null;

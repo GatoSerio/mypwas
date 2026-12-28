@@ -1,4 +1,4 @@
-<p align="center"><img src="src/assets/icon.svg" width="128" alt="MyPWAs icon: a yellow app peeking out from behind the taskbar"></p>
+<p align="center"><img src="docs/icon.gif" width="128" alt="MyPWAs icon: a yellow app peeking out from behind the taskbar"></p>
 <h1 align="center">MyPWAs</h1>
 <p align="center">One control panel for all your PWAs on Windows 11.<br>Made in Portugal 🇵🇹</p>
 <p align="center"><img src="docs/manager.png" width="820" alt="The MyPWAs control panel, with the options of one app and a shelf with all of them"></p>
@@ -20,11 +20,18 @@ We wanted more options for each app, and one place to control them all. So we bu
 | 🪟 **Its own window** | A title bar in the app's colour that hides until the mouse reaches the top. Zoom and always on top, too. |
 | 🔒 **Separate sign-ins** | Each app has its own profile. Clear its cache, or delete all its data, without touching the others. |
 | 🧩 **Extensions** | Install Bitwarden in one click, or other Chrome and Edge extensions from a file, and turn them on app by app. |
-| 🌍 **Portuguese and English** | With light and dark themes. It starts in Portuguese; change it in Settings (Definições). |
+| 🌍 **Portuguese and English** | With light and dark themes. Choose in the installer, or later in Settings. |
 
 ## 📦 Install
 
-You need Windows 11 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Then, in PowerShell:
+**[⬇️ Download MyPWAs-Setup.exe](https://github.com/GatoSerio/mypwas/releases/latest/download/MyPWAs-Setup.exe)**, open it and press **Install**. It is for Windows 11 and adds Microsoft's .NET 10 if your computer does not have it.
+
+It installs for your user only and adds **MyPWAs** to the Start menu. Windows asks for administrator permission only if .NET has to be added. The program is not code-signed, so Windows may warn you about an unknown publisher.
+
+<details>
+<summary>Or install from the zip, with PowerShell</summary>
+
+This needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
 Invoke-WebRequest https://github.com/GatoSerio/mypwas/releases/latest/download/MyPWAs.zip -OutFile "$env:TEMP\MyPWAs.zip"
@@ -33,7 +40,9 @@ Expand-Archive "$env:TEMP\MyPWAs.zip" "$env:TEMP\MyPWAs-files" -Force
 & "$env:TEMP\MyPWAs-files\MyPWAs.exe" --install
 ```
 
-It installs for your user only, without administrator rights, and adds **MyPWAs** to the Start menu. The program is not code-signed, so Windows may show a warning.
+</details>
+
+There is no portable version: Windows ties saved sign-ins to your user on your computer, so they would not travel with it.
 
 - 🔄 **Update:** it looks for new versions by itself and shows an **Update** button when there is one.
 - 🗑️ **Uninstall:** from Installed apps in Windows Settings. Your apps and sign-ins stay in `%LOCALAPPDATA%\MyPWAs`; delete that folder to remove them too.
@@ -84,6 +93,7 @@ app\MyPWAs.exe --data C:\temp\mypwas-test
 | `ManagerForm.cs`, `manager.html` | The control panel |
 | `bridge.js` | Added to pages: badges, notifications and bar colour |
 | `Extensions.cs`, `ExtensionPopup.cs` | Extensions |
+| `setup\` | The one-click installer around the release |
 | `Installer.cs`, `Updater.cs`, `Shell.cs` | Installing, updating and Windows integration |
 
 The first time, `.\new-signing-key.ps1` creates the key that signs releases. To publish a version, from a clean `main`: `.\release.ps1 0.4.0 -Notes "What changed"`
