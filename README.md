@@ -25,6 +25,10 @@ We wanted more options for each app, and one place to control them all. So we bu
 | 🧩 **Extensions** | Install Bitwarden in one click, or other Chrome and Edge extensions from a file, and turn them on app by app. |
 | 🌍 **Portuguese and English** | With light and dark themes. Choose in the installer, or later in Settings. |
 
+<p align="center"><img src="docs/pisco.png" width="820" alt="Pisco's page: running apps stacked on his head by memory, next to a table with memory, processor and running time"></p>
+
+The pictures show made-up apps.
+
 ## 📦 Install
 
 **[⬇️ Download MyPWAs-Setup.exe](https://github.com/GatoSerio/mypwas/releases/latest/download/MyPWAs-Setup.exe)**, open it and press **Install**. It is for Windows 11 and adds Microsoft's .NET 10 if your computer does not have it.

@@ -12,7 +12,11 @@
 <link rel="canonical" href="https://mypwas.gatoserio.com/">
 <meta property="og:title" content="MyPWAs">
 <meta property="og:description" content="Close the window. Keep the app.">
-<meta property="og:image" content="https://mypwas.gatoserio.com/icon-512.png">
+<meta property="og:image" content="https://mypwas.gatoserio.com/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://mypwas.gatoserio.com/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -29,6 +33,7 @@
   <section class="win" id="oven" style="--c:#e08a1e;--t:#1b2452;--w:300px"><div class="body"><h2><span lang="pt">Pão no forno</span><span lang="en">Bread in the oven</span></h2><div id="time">0:20</div><p><span lang="pt">Fecha-me. Eu aviso quando estiver pronto.</span><span lang="en">Close me. I'll tell you when it's done.</span></p><button class="btn" id="bake"><span lang="pt">Outra fornada</span><span lang="en">Bake another</span></button></div></section>
   <section class="win" id="music" hidden style="--c:#3a1261;--w:330px"><div class="body"><h2><span lang="pt">Valsa do Tabuleiro</span><span lang="en">Taskbar Waltz</span></h2><p><span lang="pt">Os Minimizados</span><span lang="en">The Minimised</span></p><div class="row"><button class="btn" id="play"></button><progress id="prog" max="60" value="8" aria-label="Música"></progress></div><button class="link" id="mini"><span lang="pt">Abrir em mini player</span><span lang="en">Open as mini player</span></button></div></section>
   <section class="win" id="notes" hidden style="--c:#2c7a57;--w:320px"><textarea aria-label="Notas"></textarea></section>
+  <section class="win" id="panel" hidden style="--c:#1b2452;--w:660px"><div class="body"><img id="shot" width="2000" height="1380" alt=""><p id="caption"></p><div id="shots"><button class="btn" value="pisco"><span lang="pt">Página do Pisco</span><span lang="en">Pisco's page</span></button><button class="btn" value="panel"><span lang="pt">Opções de uma app</span><span lang="en">An app's options</span></button></div></div></section>
   <section class="win" id="help" hidden style="--c:#1b2452;--w:480px"><div class="body"><h2><span lang="pt">Ajuda</span><span lang="en">Help</span></h2>
 <h3><span lang="pt">Instalar</span><span lang="en">Install</span></h3><p><span lang="pt">Descarrega o instalador, abre-o e carrega em Instalar. Se faltar o .NET 10 da Microsoft, ele trata disso. O Windows pode avisar que não conhece o editor, porque o programa não tem assinatura comercial.</span><span lang="en">Download the installer, open it and press Install. If Microsoft's .NET 10 is missing, it adds it. Windows may warn about an unknown publisher, because the program is not code-signed.</span></p>
 <h3><span lang="pt">Adicionar uma app</span><span lang="en">Add an app</span></h3><p><span lang="pt">No painel do MyPWAs, cola o endereço e escolhe Adicionar. O nome e o ícone vêm da própria app.</span><span lang="en">In the MyPWAs panel, paste the address and choose Add. The name and icon come from the app itself.</span></p>

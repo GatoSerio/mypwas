@@ -5,6 +5,7 @@ const APPS = {
   oven: ['Forno', 'Oven', icon('#ffc83d', '<path d="M7 21c0-7 5-10 11-10s11 3 11 10v3H7z" fill="#a8590f"/><path d="M13 16l3 4M19 15l3 4" stroke="#ffe9b0" stroke-width="2.4" stroke-linecap="round"/>')],
   music: ['Música', 'Music', icon('#8a3fd1', '<path d="M14 24V11l12-2v13" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="11.500" cy="24" r="3.500" fill="#fff"/><circle cx="23.500" cy="22" r="3.500" fill="#fff"/>')],
   notes: ['Notas', 'Notes', icon('#3fa877', '<path d="M10 12h16M10 18h16M10 24h9" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>')],
+  panel: ['O painel', 'The panel', icon('#2c4184', '<rect x="6" y="7" width="24" height="13" rx="3" fill="#8fb0ff"/><rect x="6" y="24" width="6" height="6" rx="1.800" fill="#ffc83d"/><rect x="15" y="24" width="6" height="6" rx="1.800" fill="#ff8d6b"/><rect x="24" y="24" width="6" height="6" rx="1.800" fill="#6fd6a4"/>')],
   help: ['Ajuda', 'Help', icon('#8fb0ff', '<path d="M13 14a5 5 0 1 1 7 4.500c-1.500.8-2 1.500-2 3.500" fill="none" stroke="#1b2452" stroke-width="2.8" stroke-linecap="round"/><circle cx="18" cy="26.500" r="1.900" fill="#1b2452"/>')],
   about: ['Sobre', 'About', icon('#2f4fc4', '<path d="M7 28V15a7 7 0 0 1 7-7h8a7 7 0 0 1 7 7v13z" fill="#ffc83d"/><path d="M14.500 15v5M21.500 15v5" stroke="#1b2452" stroke-width="3.600" stroke-linecap="round"/><path d="M0 27h36v0a9 9 0 0 1-9 9H9a9 9 0 0 1-9-9z" fill="#1b2452"/>')],
   dev: ['Para devs', 'For devs', icon('#dfe8ff', '<path d="M13 12l-6 6 6 6M23 12l6 6-6 6" fill="none" stroke="#1b2452" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>')],
@@ -30,6 +31,15 @@ for (const id in APPS) {
     h.onpointerup = h.onpointercancel = () => { h.onpointermove = null; };
   });
 }
+// Pictures of the real panel, in the page's language. Loaded only once the window opens.
+let shot = 'pisco';
+const SHOTS = { pisco: ['O Pisco equilibra as apps ligadas e diz quanto gasta cada uma.', 'Pisco balances the running apps and says what each one uses.'], panel: ['Cada app tem as suas opções, e estão todas na mesma prateleira.', 'Each app has its own options, and they all sit on one shelf.'] };
+redraw.push(() => {
+  const src = `/${shot}-${en() ? 'en' : 'pt'}.webp`, img = $('#shot'); if (!$('#panel').hidden && img.getAttribute('src') !== src) img.src = src;
+  img.alt = $('#caption').textContent = t(...SHOTS[shot]);
+  for (const b of $('#shots').children) b.setAttribute('aria-pressed', b.value === shot);
+});
+for (const b of $('#shots').children) b.onclick = () => { shot = b.value; draw(); };
 function put(w, x, y) { const d = $('#desk'); w.style.left = Math.max(12, Math.min(x, d.clientWidth - w.offsetWidth - 12)) + 'px'; w.style.top = Math.max(0, Math.min(y, d.clientHeight - 60)) + 'px'; }
 const small = () => $('#desk').clientWidth < 760;
 function home(id) { const w = $('#' + id), d = $('#desk'), n = Object.keys(APPS).indexOf(id); small() ? put(w, (d.clientWidth - w.offsetWidth) / 2, d.clientHeight - $('#pal').offsetHeight - w.offsetHeight - 14) : put(w, d.clientWidth - w.offsetWidth - 60 - n * 45, Math.min(50 + n * 40, Math.max(12, d.clientHeight - w.offsetHeight - 12))); }

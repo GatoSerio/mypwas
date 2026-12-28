@@ -39,6 +39,9 @@ h1 { font-size:clamp(2.5rem,5.6vw,5rem); line-height:1; margin:0 0 20px; letter-
 .body h2 { margin:0 0 8px; font-size:22px; line-height:1.2 }
 .body p { margin:0 0 12px }
 .btn { background:var(--ink); color:#fff; border-radius:8px; padding:8px 14px }
+#shot { display:block; width:100%; height:auto; border-radius:8px; background:#2c4184 } #caption { margin:12px 0 }
+#shots { display:flex; flex-wrap:wrap; gap:8px } #shots .btn[aria-pressed=false] { background:#dfe8ff; color:var(--ink) }
+#panel .body { padding-top:46px }
 #oven .body { background:#ffe9b0 }
 #time { font:700 64px/1 Bahnschrift,sans-serif; font-variant-numeric:tabular-nums; margin:4px 0 14px }
 #music .body { background:#3a1261; color:#fff; padding-bottom:18px }
@@ -69,7 +72,7 @@ pre { background:var(--ink); color:var(--ice); border-radius:8px; padding:12px; 
 @media (hover:none) { .win header { opacity:1 } }
 @media (max-width:760px) {
   :root { --h:64px } body { font-size:16px }
-  #bar { padding:0 8px } #apps { padding:0; justify-content:flex-start; gap:0 } .app { width:41px } .app svg { width:31px }
+  #bar { padding:0 8px } #apps { padding:0; justify-content:flex-start; gap:0 } .app { width:36px } .app svg { width:29px }
   #tray .slot { display:none } #tray .opt { padding:8px 5px }
   #mark { right:14px; bottom:12px; font-size:13px; max-width:155px } #mark b { font-size:15px }
   .body { max-height:min(56vh,480px) }
