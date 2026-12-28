@@ -106,4 +106,4 @@ MyPWAs is not affiliated with Microsoft or Bitwarden.
 
 ---
 
-<p align="center">Made in Portugal 🇵🇹</p>
+<p align="center">Made in Portugal 🇵🇹 with 🤖💾🐈 by <a href="https://gatoserio.com/">Gato Sério</a></p>
