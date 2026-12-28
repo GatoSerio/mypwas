@@ -21,6 +21,8 @@ sealed class PwaConfig
     public CloseAction OnClose { get; set; } = CloseAction.Tray;
     public bool AutoStart { get; set; }
     public bool Notifications { get; set; } = true;
+    /// <summary>Says which song starts while the window is not in front.</summary>
+    public bool Songs { get; set; }
     public bool OnTop { get; set; }
     /// <summary>Per cent.</summary>
     public int Zoom { get; set; } = 100;

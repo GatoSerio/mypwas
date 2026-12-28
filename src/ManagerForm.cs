@@ -103,6 +103,7 @@ sealed class ManagerForm : ChromeForm
                         case "onClose": app.OnClose = Enum.Parse<CloseAction>(value.GetString()!); break;
                         case "autoStart": app.AutoStart = value.GetBoolean(); break;
                         case "notifications": app.Notifications = value.GetBoolean(); break;
+                        case "songs": app.Songs = value.GetBoolean(); break;
                         case "onTop": app.OnTop = value.GetBoolean(); break;
                         case "zoom": app.Zoom = Math.Clamp(value.GetInt32(), 50, 200); break;
                     }
@@ -193,7 +194,7 @@ sealed class ManagerForm : ChromeForm
         apps = Store.Apps.Select(a =>
         {
             var (state, badge) = host.StateOf(a);
-            return new { a.Id, a.Name, a.Url, a.OnClose, a.AutoStart, a.Notifications, a.OnTop, a.Zoom, a.Extensions, state, badge, icon = Picture(a) };
+            return new { a.Id, a.Name, a.Url, a.OnClose, a.AutoStart, a.Notifications, a.Songs, a.OnTop, a.Zoom, a.Extensions, state, badge, icon = Picture(a) };
         }),
     });
 

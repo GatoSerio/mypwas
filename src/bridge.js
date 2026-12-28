@@ -29,6 +29,44 @@
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
   });
 
+  // What is playing, for the buttons on the taskbar preview and the notice of a new song.
+  const session = window.MediaSession?.prototype;
+  if (session && navigator.mediaSession) {
+    const ms = navigator.mediaSession, handlers = {}, players = new Map(); // player: whether it was in the page
+    let sent = '', timer = 0;
+    const tell = () => {
+      timer = 0;
+      for (const [p, inPage] of players) if (inPage && !p.isConnected) players.delete(p);
+      const song = ms.metadata, state = ms.playbackState, heard = [...players.keys()];
+      const playing = state === 'none' ? heard.some((p) => !p.paused && !p.ended) : state === 'playing';
+      const active = !!song && (heard.length > 0 || state !== 'none');
+      const m = { type: 'media', active, playing: active && playing, title: active ? String(song.title) : '', artist: active ? String(song.artist) : '', previous: !!handlers.previoustrack, next: !!handlers.nexttrack };
+      if (JSON.stringify(m) !== sent) { sent = JSON.stringify(m); send(m); }
+    };
+    const soon = () => { timer ||= setTimeout(tell, 100); };
+    const wrap = (name) => {
+      const own = Object.getOwnPropertyDescriptor(session, name);
+      if (own?.set) Object.defineProperty(session, name, { ...own, set(v) { own.set.call(this, v); soon(); } });
+    };
+    wrap('metadata'); wrap('playbackState');
+    const setHandler = session.setActionHandler;
+    session.setActionHandler = function (action, fn) { setHandler.call(this, action, fn); handlers[action] = fn; soon(); };
+    const known = (p) => {
+      if (!players.has(p)) for (const e of ['playing', 'pause', 'ended', 'emptied']) p.addEventListener(e, soon);
+      players.set(p, p.isConnected); soon();
+    };
+    const start = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { known(this); return start.call(this); };
+    addEventListener('playing', (e) => { if (e.target instanceof HTMLMediaElement) known(e.target); }, true); // autoplay and the page's own controls
+    window.chrome.webview.addEventListener('message', (e) => {
+      const action = e.data?.type === 'media' && e.data.action;
+      if (!action) return;
+      if (handlers[action]) return handlers[action]({ action });
+      const last = [...players.keys()].at(-1);
+      if (action === 'play') last?.play().catch(() => {}); else if (action === 'pause') for (const p of players.keys()) p.pause();
+    });
+  }
+
   // WebView2 does not tell the program what size a picture-in-picture window asked for.
   const mini = window.DocumentPictureInPicture?.prototype, request = mini?.requestWindow;
   if (request) mini.requestWindow = function (o) {

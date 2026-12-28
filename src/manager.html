@@ -197,6 +197,7 @@
       <div class="switches">
         <label class="switch"><span data-en="Starts with Windows">Arranca com o Windows</span> <input type="checkbox" role="switch" id="autoStart"></label>
         <label class="switch"><span data-en="Can notify">Pode notificar</span> <input type="checkbox" role="switch" id="notifications"></label>
+        <label class="switch"><span data-en="Say what song starts">Avisar ao mudar de música</span> <input type="checkbox" role="switch" id="songs"></label>
         <label class="switch"><span data-en="Always on top">Sempre à frente</span> <input type="checkbox" role="switch" id="onTop"></label>
         <label class="switch"><span data-en="Zoom">Zoom</span> <select id="zoom"><option value="75">75%<option value="90">90%<option value="100">100%<option value="110">110%<option value="125">125%<option value="150">150%<option value="175">175%</select></label>
       </div>
@@ -345,7 +346,7 @@ function render() {
     $('open').textContent = app.state === 'off' ? t('Abrir', 'Open') : t('Mostrar', 'Show');
     $('quit').hidden = app.state === 'off';
     for (const r of document.getElementsByName('close')) r.checked = r.value === app.onClose;
-    $('autoStart').checked = app.autoStart; $('notifications').checked = app.notifications; $('onTop').checked = app.onTop; $('zoom').value = app.zoom;
+    $('autoStart').checked = app.autoStart; $('notifications').checked = app.notifications; $('songs').checked = app.songs; $('onTop').checked = app.onTop; $('zoom').value = app.zoom;
   }
   if (app) {
     $('uses').hidden = !extensions.length;
@@ -439,7 +440,7 @@ $('name').onblur = () => {
   if (name && name !== app.name) send('rename', { id: app.id, name }); else $('name').value = app.name;
 };
 $('close').onchange = (e) => send('set', { id: chosen, key: 'onClose', value: e.target.value });
-for (const key of ['autoStart', 'notifications', 'onTop']) $(key).onchange = (e) => send('set', { id: chosen, key, value: e.target.checked });
+for (const key of ['autoStart', 'notifications', 'songs', 'onTop']) $(key).onchange = (e) => send('set', { id: chosen, key, value: e.target.checked });
 $('form').onsubmit = (e) => {
   e.preventDefault();
   const url = $('url').value.trim();

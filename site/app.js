@@ -84,6 +84,11 @@ function note(m, at, long, loud, type) { const o = sound.createOscillator(), g =
 function score() { while (next < sound.currentTime + 2.5) { const m = TUNE[beat % 24], b = BASS[(beat / 3 | 0) % 8]; if (m) note(m, next, .55, .07, 'triangle'); beat % 3 ? note(b + 12, next, .18, .035, 'square') : note(b, next, .5, .09, 'triangle'); next += .38; beat++; } }
 function play() { playing = !playing; sound ??= new AudioContext(); if (playing) { sound.resume(); next = Math.max(next, sound.currentTime + .05); score(); } else sound.suspend(); draw(); }
 $('#play').onclick = play;
+if (navigator.mediaSession) {
+  const ms = navigator.mediaSession; let heard = false;
+  ms.setActionHandler('play', () => playing || play()); ms.setActionHandler('pause', () => playing && play());
+  redraw.push(() => { heard ||= playing; if (!heard) return; ms.metadata = new MediaMetadata({ title: t('Valsa do Tabuleiro', 'Taskbar Waltz'), artist: t('Os Minimizados', 'The Minimised'), artwork: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] }); ms.playbackState = playing ? 'playing' : 'paused'; });
+}
 
 let pip;
 async function mini() {
@@ -110,6 +115,8 @@ const RECIPES = [
     () => `document.querySelector('meta[name=theme-color]')\n  .content = '${colours[colour]}';`, () => { meta.content = colours[colour]; $('#dev').style.setProperty('--c', colours[colour]); $('#dev').classList.add('peek'); colour = (colour + 1) % colours.length; draw(); }],
   [['Mini player', 'Mini player'], ['Uma janela pequena, sem barra de endereço e sempre por cima, que continua aberta com a app no tray. A partir da versão 0.4.1.', 'A small window with no address bar, always on top, that stays open with the app in the tray. From version 0.4.1.'],
     () => `const mini = await documentPictureInPicture\n  .requestWindow({ width: 380, height: 150 });\nmini.document.body.append(${t('leitor', 'player')});`, mini],
+  [['Música', 'Music'], ['Com a Media Session, o Windows mostra o que está a tocar e as teclas de música funcionam. A partir da versão 0.5.0, há também botões na pré-visualização da barra de tarefas e, se a pessoa quiser, um aviso a cada música nova.', 'With Media Session, Windows shows what is playing and media keys work. From version 0.5.0 there are also buttons on the taskbar preview and, if the person wants it, a notice for each new song.'],
+    () => `const media = navigator.mediaSession;\nmedia.metadata = new MediaMetadata({\n  title: '${t('Valsa do Tabuleiro', 'Taskbar Waltz')}',\n  artist: '${t('Os Minimizados', 'The Minimised')}',\n});\nmedia.playbackState = 'playing';\nmedia.setActionHandler('play', play);\nmedia.setActionHandler('pause', pause);\nmedia.setActionHandler('nexttrack', next);`, () => { if (!playing) play(); open('music'); }],
 ];
 for (const [name, text, code, run] of RECIPES) {
   const s = document.createElement('section'); s.innerHTML = '<h3></h3><p></p><pre tabindex="0"></pre><button class="btn"></button>'; $('#recipes').append(s);

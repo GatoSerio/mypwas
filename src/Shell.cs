@@ -102,10 +102,14 @@ static class Shell
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     static ITaskbarList3? taskbar;
+    static ITaskbarList3 Taskbar { get { if (taskbar == null) { taskbar = (ITaskbarList3)new TaskbarList(); taskbar.HrInit(); } return taskbar; } }
+    public static void SetThumbButtons(IntPtr hwnd, uint count, IntPtr buttons, bool update)
+    {
+        if (update) Taskbar.ThumbBarUpdateButtons(hwnd, count, buttons); else Taskbar.ThumbBarAddButtons(hwnd, count, buttons);
+    }
     public static void SetOverlay(IntPtr hwnd, Icon? icon, string text)
     {
-        if (taskbar == null) { taskbar = (ITaskbarList3)new TaskbarList(); taskbar.HrInit(); }
-        taskbar.SetOverlayIcon(hwnd, icon?.Handle ?? IntPtr.Zero, text);
+        Taskbar.SetOverlayIcon(hwnd, icon?.Handle ?? IntPtr.Zero, text);
     }
 
     static void Set(IPropertyStore store, uint pid, string value)

@@ -15,6 +15,7 @@ We wanted more options for each app, and one place to control them all. So we bu
 |---|---|
 | 📌 **Stays in the tray** | Closing a window can keep the app running, put it to sleep to save memory, or quit it. You choose for each app. |
 | 🔔 **Notifies** | Notifications carry the app's own name and icon, with badges on the taskbar and in the tray. |
+| 🎵 **Music** | Previous, play or pause, and next on the taskbar preview, for apps that tell Windows what they play. It can also tell you when the song changes. |
 | 🎛️ **Control panel** | Every app on one shelf, with its state and its options. |
 | 🚀 **Starts with Windows** | Only the apps you pick. |
 | 🪟 **Its own window** | A title bar in the app's colour that hides until the mouse reaches the top. Zoom and always on top, too. |
@@ -69,7 +70,7 @@ There is no account, telemetry or server of ours. Your apps, sign-ins and settin
 
 - **Signed updates.** From 0.3.1, the app installs an update only if it is signed with a private key that is not kept on GitHub. Taking over the repository is not enough to send you a bad update. The signature covers the version, so an old release cannot be passed off as a new one.
 - **You decide.** Nothing installs until you press **Update**.
-- **Isolated apps.** Each app has its own browser profile. Pages can only ask MyPWAs for a badge, a notification or a bar colour.
+- **Isolated apps.** Each app has its own browser profile. Pages can only ask MyPWAs for a badge, a notification, a bar colour, music buttons or the size of a mini player.
 - **No disguises.** When a window leaves its app's site, the title bar stays visible and shows the address.
 - **What this cannot cover.** Your first download relies on GitHub, whoever holds the signing key can sign an update, and malware already running as you can change any program you installed.
 
@@ -91,7 +92,8 @@ app\MyPWAs.exe --data C:\temp\mypwas-test
 | `Host.cs` | The single process: tray, commands and windows |
 | `AppWindow.cs`, `ChromeForm.cs` | An app's window, and its title bar |
 | `ManagerForm.cs`, `manager.html` | The control panel |
-| `bridge.js` | Added to pages: badges, notifications and bar colour |
+| `bridge.js` | Added to pages: badges, notifications, bar colour and music |
+| `PageWindow.cs`, `MediaButtons.cs` | Mini players and other windows an app opens, and the music buttons |
 | `Extensions.cs`, `ExtensionPopup.cs` | Extensions |
 | `setup\` | The one-click installer around the release |
 | `Installer.cs`, `Updater.cs`, `Shell.cs` | Installing, updating and Windows integration |

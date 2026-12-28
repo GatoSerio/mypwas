@@ -38,6 +38,7 @@ sealed partial class AppWindow : ChromeForm
             if (e.Button != MouseButtons.Left) return;
             if (Visible && WindowState != FormWindowState.Minimized && ActiveForm == this) Close(); else Reveal();
         };
+        songTimer.Tick += (_, _) => AnnounceSong();
         CreateWebView();
     }
 
@@ -144,6 +145,7 @@ sealed partial class AppWindow : ChromeForm
             core.DocumentTitleChanged += (_, _) => OnTitle(core.DocumentTitle);
             core.NavigationCompleted += (_, e) => Log.Write($"[{app.Id}] página {(e.IsSuccess ? "carregada" : "falhou: " + e.WebErrorStatus)}");
             core.WindowCloseRequested += (_, _) => Close();
+            core.ContentLoading += (_, _) => SetMedia(null); // another page, nothing playing yet
             core.ProcessFailed += OnProcessFailed;
             await Extensions.Sync(app, core.Profile);
             if (current.IsDisposed) return;
@@ -187,6 +189,7 @@ sealed partial class AppWindow : ChromeForm
             {
                 case "theme": BarColor = m.GetProperty("rgb") is var c && c.ValueKind == JsonValueKind.Array ? Color.FromArgb(c[0].GetByte(), c[1].GetByte(), c[2].GetByte()) : Icons.Colour(app); foreach (var page in pages) page.BarColor = BarColor; break;
                 case "mini": mini = (new Size(m.GetProperty("width").GetInt32(), m.GetProperty("height").GetInt32()), Environment.TickCount64); break;
+                case "media": SetMedia(m.GetProperty("active").GetBoolean() ? new Media(Line(Get("title")), Line(Get("artist")), m.GetProperty("playing").GetBoolean(), m.GetProperty("previous").GetBoolean(), m.GetProperty("next").GetBoolean()) : null); break;
                 case "badge": badgeFromPage = true; SetBadge(m.GetProperty("count").GetInt32()); break;
                 case "notify": Notify(Get("title"), Get("body"), Get("tag"), Get("url"), null); break;
             }
@@ -298,6 +301,31 @@ sealed partial class AppWindow : ChromeForm
         Changed?.Invoke();
     }
 
+    Media? media;
+    MediaButtons? mediaButtons;
+    readonly System.Windows.Forms.Timer songTimer = new() { Interval = 1500 };
+    string announced = "";
+
+    void SetMedia(Media? now)
+    {
+        media = now;
+        if (Visible) (mediaButtons ??= new MediaButtons(Handle)).Show(media);
+        // Title and artist can arrive one after the other: wait until they settle.
+        songTimer.Stop();
+        if (media is { Playing: true } m && m.Title != "" && m.Title + "\n" + m.Artist != announced) songTimer.Start();
+    }
+
+    void AnnounceSong()
+    {
+        songTimer.Stop();
+        if (media is not { Playing: true } m) return;
+        announced = m.Title + "\n" + m.Artist;
+        if (!app.Songs || muted || Store.Settings.Quiet || ActiveForm == this) return;
+        Toasts.Show(app, m.Title, m.Artist, "song", () => BeginInvoke(Reveal), silent: true);
+    }
+
+    static string Line(string s) => string.Concat(s.Where(c => !char.IsControl(c))) is var t && t.Length > 200 ? t[..200] : t;
+
     void ApplyOverlay()
     {
         if (!Visible) return;
@@ -311,7 +339,14 @@ sealed partial class AppWindow : ChromeForm
     protected override void WndProc(ref Message m)
     {
         base.WndProc(ref m);
-        if (m.Msg == TaskbarButtonCreated) ApplyOverlay(); // the button is new each time the window is shown
+        if (m.Msg == TaskbarButtonCreated) // the button is new each time the window is shown
+        {
+            ApplyOverlay();
+            mediaButtons?.Reset();
+            if (media != null) SetMedia(media);
+        }
+        else if (m.Msg == MediaButtons.Command && MediaButtons.Action(m.WParam, media) is { } action)
+            web.CoreWebView2?.PostWebMessageAsJson($$"""{"type":"media","action":"{{action}}"}""");
     }
     static readonly int TaskbarButtonCreated = RegisterWindowMessage("TaskbarButtonCreated");
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -366,7 +401,7 @@ sealed partial class AppWindow : ChromeForm
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { Store.SettingsChanged -= OnSettings; tray.Visible = false; tray.Dispose(); }
+        if (disposing) { songTimer.Dispose(); mediaButtons?.Dispose(); Store.SettingsChanged -= OnSettings; tray.Visible = false; tray.Dispose(); }
         base.Dispose(disposing);
     }
 

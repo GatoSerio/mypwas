@@ -108,6 +108,22 @@ static class Icons
         return ToIcon(bmp);
     }
 
+    /// <summary>One of Windows' own symbols, at small icon size.</summary>
+    public static Icon Glyph(string glyph, Color colour)
+    {
+        var size = Math.Max(SystemInformation.SmallIconSize.Width, 32);
+        using var bmp = new Bitmap(size, size);
+        using (var g = Graphics.FromImage(bmp))
+        using (var font = new Font("Segoe Fluent Icons", size * .8f, GraphicsUnit.Pixel))
+        using (var brush = new SolidBrush(colour))
+        using (var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+        {
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            g.DrawString(glyph, font, brush, new RectangleF(-size, 0, size * 3, size), format);
+        }
+        return ToIcon(bmp);
+    }
+
     static void Centre(Graphics g, string text, float px, int box)
     {
         using var font = new Font("Segoe UI", px, FontStyle.Bold, GraphicsUnit.Pixel);
