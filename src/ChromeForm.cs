@@ -38,8 +38,38 @@ class ChromeForm : Form
     protected virtual void OnExtra() { }
     protected Point ExtraCorner { get { var r = ButtonBounds(Extra); return PointToScreen(new Point(r.Right, r.Bottom)); } }
     /// <summary>Always shown, whatever the setting.</summary>
-    protected void KeepBar(bool keep) { if (keep == kept) return; kept = keep; PlaceBar(); ShowBar(2000); }
-    bool Fixed => kept || Store.Settings.BarAlways;
+    protected void KeepBar(bool keep) { if (keep == kept) return; kept = keep; if (keep) FullScreen(false); PlaceBar(); ShowBar(2000); }
+    bool Fixed => before == null && (kept || Store.Settings.BarAlways);
+
+    (bool Maximized, Rectangle Bounds)? before; // how the window was, while the page fills the screen
+    protected bool WasMaximized => before?.Maximized ?? WindowState == FormWindowState.Maximized;
+    protected Rectangle NormalBounds => before?.Bounds ?? (WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
+
+    /// <summary>Gives the page the whole screen, as a video asks, or puts the window back. Never while the bar has to name another site.</summary>
+    protected void FullScreen(bool on)
+    {
+        if (on == (before != null) || on && kept) return;
+        if (on)
+        {
+            var screen = Screen.FromControl(this).Bounds;
+            before = (WasMaximized, NormalBounds);
+            strip.Visible = false;
+            hot = pressed = 0;
+            FormBorderStyle = FormBorderStyle.None;
+            WindowState = FormWindowState.Normal;
+            Bounds = screen;
+        }
+        else
+        {
+            var (maximized, bounds) = before!.Value;
+            before = null;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            Bounds = bounds;
+            if (maximized) WindowState = FormWindowState.Maximized;
+        }
+        PlaceBar();
+    }
+
     protected void RefreshBar() => strip.Invalidate();
 
     int BarHeight => LogicalToDeviceUnits(38);
@@ -96,6 +126,7 @@ class ChromeForm : Form
 
     void ShowBar(int milliseconds)
     {
+        if (before != null) return;
         hideAt = Environment.TickCount64 + milliseconds;
         if (strip.Visible) return;
         strip.Visible = true;
@@ -105,7 +136,7 @@ class ChromeForm : Form
     /// <summary>The page takes every mouse message, so where the mouse is has to be asked.</summary>
     void Watch()
     {
-        if (WindowState == FormWindowState.Minimized || Fixed && strip.Visible) return;
+        if (before != null || WindowState == FormWindowState.Minimized || Fixed && strip.Visible) return;
         var at = Cursor.Position;
         var ours = GetAncestor(WindowFromPoint(at), 2) == Handle;
         if (Store.Isolated && File.Exists(Path.Combine(Store.Dir, "cursor.txt"))) // tests, without taking the real mouse

@@ -25,6 +25,7 @@ sealed class Host : ApplicationContext
         Extensions.ApplyPending();
         Shell.RegisterAll();
         Updater.CleanUp();
+        Toasts.CleanUp();
         Updater.Changed += () => Changed?.Invoke();
         updates.Tick += (_, _) => { updates.Interval = 12 * 60 * 60 * 1000; if (Store.Settings.AutoUpdate) { _ = Updater.Check(true); _ = UpdateExtensions(); } };
         Store.SettingsChanged += () => Changed?.Invoke();

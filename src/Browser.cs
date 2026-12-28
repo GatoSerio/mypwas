@@ -13,7 +13,9 @@ static class Browser
         {
             AreBrowserExtensionsEnabled = true,
             // Without this a hidden page's timers fall to one a minute, and its reminders come late.
-            AdditionalBrowserArguments = "--disable-features=IntensiveWakeUpThrottling",
+            // The second tells every page, in scripts and styles, that its display-mode is standalone (3), as
+            // for an installed app. Otherwise it is "browser", and some offer to be installed or hide features.
+            AdditionalBrowserArguments = "--disable-features=IntensiveWakeUpThrottling --blink-settings=displayModeOverride=3",
         });
 
     public static CoreWebView2PreferredColorScheme Scheme => Store.Settings.Theme switch

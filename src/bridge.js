@@ -1,6 +1,5 @@
 // Injected into every page before its own scripts. Fills in what a browser
-// gives an installed PWA and WebView2 does not: badges, and notifications
-// shown through a service worker registration.
+// gives an installed PWA and WebView2 does not. Notifications are in notifications.js.
 (() => {
   if (window !== window.top || !window.chrome?.webview) return;
   const send = (m) => window.chrome.webview.postMessage(m);
@@ -71,14 +70,28 @@
   const mini = window.DocumentPictureInPicture?.prototype, request = mini?.requestWindow;
   if (request) mini.requestWindow = function (o) {
     send({ type: 'mini', width: Math.trunc(Number(o?.width)) || 0, height: Math.trunc(Number(o?.height)) || 0 });
-    return request.apply(this, arguments);
+    return request.apply(this, arguments).then((w) => { floating(w); return w; });
   };
 
-  if (window.ServiceWorkerRegistration) {
-    ServiceWorkerRegistration.prototype.showNotification = async function (title, o = {}) {
-      if (Notification.permission !== 'granted') throw new TypeError('No notification permission has been granted for this origin.');
-      const url = typeof o?.data?.url === 'string' && o.data.url ? new URL(o.data.url, this.scope).href : '';
-      send({ type: 'notify', title: String(title), body: String(o?.body ?? ''), tag: String(o?.tag ?? ''), url });
+  // Every page is told it is an installed app (see Browser.cs), and so is a picture-in-picture window,
+  // which has a mode of its own. Here its styles and scripts get the right answer.
+  const right = (query) => query.replace(/\(\s*display-mode\s*:\s*([\w-]+)\s*\)/gi, (_, mode) => mode.toLowerCase() === 'picture-in-picture' ? '(min-width: 0px)' : '(max-width: 0px)');
+  const floating = (w) => {
+    const ask = w.matchMedia;
+    w.matchMedia = (query) => ask.call(w, right(String(query)));
+    const fix = (rules) => {
+      for (const r of rules) {
+        if (r.media?.mediaText.includes('display-mode')) r.media.mediaText = right(r.media.mediaText);
+        try { if (r.cssRules ?? r.styleSheet) fix(r.cssRules ?? r.styleSheet.cssRules); } catch { } // another site's sheet
+      }
     };
-  }
+    const all = () => {
+      for (const sheet of [...w.document.styleSheets, ...w.document.adoptedStyleSheets]) {
+        if (sheet.media.mediaText.includes('display-mode')) sheet.media.mediaText = right(sheet.media.mediaText);
+        try { fix(sheet.cssRules); } catch { }
+      }
+    };
+    new w.MutationObserver(all).observe(w.document, { childList: true, subtree: true });
+    w.document.addEventListener('load', all, true); // sheets that come from a link
+  };
 })();

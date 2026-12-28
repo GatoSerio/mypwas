@@ -10,7 +10,7 @@ namespace MyPWAs;
 /// <summary>One PWA: its window, its tray icon and its browser profile.</summary>
 sealed partial class AppWindow : ChromeForm
 {
-    static readonly string Bridge = ReadBridge();
+    static readonly string Notifications = ReadScript("notifications.js"), Bridge = ReadScript("bridge.js") + Notifications;
 
     readonly PwaConfig app;
     readonly NotifyIcon tray;
@@ -87,7 +87,52 @@ sealed partial class AppWindow : ChromeForm
     {
         TopMost = app.OnTop;
         foreach (var page in pages) page.TopMost = app.OnTop || page.Floating;
-        if (web.CoreWebView2 != null) web.ZoomFactor = app.Zoom / 100.0;
+        if (web.CoreWebView2 is not { } core) return;
+        web.ZoomFactor = app.Zoom / 100.0;
+        _ = SyncPermission(core);
+    }
+
+    /// <summary>
+    /// The permission is kept in the profile, the only place where a service worker looks for it, so it has
+    /// to follow the option. Apps of one site in the shared profile have one between them.
+    /// </summary>
+    async Task SyncPermission(CoreWebView2 core)
+    {
+        try
+        {
+            var allowed = app.Notifications || app.Shared && Store.Apps.Any(a => a.Shared && a.Notifications && a.SameOrigin(app.Url));
+            var saved = (await core.Profile.GetNonDefaultPermissionSettingsAsync()).FirstOrDefault(p => p.PermissionKind == CoreWebView2PermissionKind.Notifications && app.SameOrigin(p.PermissionOrigin))?.PermissionState;
+            if (allowed ? saved != CoreWebView2PermissionState.Deny : saved == CoreWebView2PermissionState.Deny) return; // not asked yet, or already right
+            await core.Profile.SetPermissionStateAsync(CoreWebView2PermissionKind.Notifications, new Uri(app.Url).GetLeftPart(UriPartial.Authority), allowed ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny);
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException or ArgumentException) { Log.Write($"[{app.Id}] permissão: {e.Message}"); }
+    }
+
+    /// <summary>
+    /// Puts our script in the app's service worker each time it starts, before its own code. The worker waits
+    /// for us, so it is let go whatever happens, and not held afterwards: watched, it would never rest.
+    /// </summary>
+    async Task WatchWorkers(CoreWebView2 core)
+    {
+        core.GetDevToolsProtocolEventReceiver("Target.attachedToTarget").DevToolsProtocolEventReceived += async (_, e) =>
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(e.ParameterObjectAsJson);
+                var session = doc.RootElement.GetProperty("sessionId").GetString()!;
+                var ours = app.SameOrigin(doc.RootElement.GetProperty("targetInfo").GetProperty("url").GetString());
+                // It only answers once let go, but it is the first thing it does then.
+                var added = ours ? core.CallDevToolsProtocolMethodForSessionAsync(session, "Runtime.evaluate", JsonSerializer.Serialize(new { expression = Notifications })) : Task.FromResult("");
+                try
+                {
+                    await core.CallDevToolsProtocolMethodForSessionAsync(session, "Runtime.runIfWaitingForDebugger", "{}");
+                    if (await Task.WhenAny(added, Task.Delay(5000)) == added && (await added).Contains("exceptionDetails")) Log.Write($"[{app.Id}] service worker: {await added}");
+                }
+                finally { await core.CallDevToolsProtocolMethodAsync("Target.detachFromTarget", JsonSerializer.Serialize(new { sessionId = session })); }
+            }
+            catch (Exception x) when (x is COMException or InvalidOperationException or JsonException or KeyNotFoundException or ArgumentException) { Log.Write($"[{app.Id}] service worker: {x.Message}"); }
+        };
+        await core.CallDevToolsProtocolMethodAsync("Target.setAutoAttach", """{"autoAttach":true,"waitForDebuggerOnStart":true,"flatten":true,"filter":[{"type":"service_worker"}]}""");
     }
 
     void OnSettings() { if (web.CoreWebView2 is { } core) core.Profile.PreferredColorScheme = Browser.Scheme; }
@@ -183,9 +228,12 @@ sealed partial class AppWindow : ChromeForm
             core.NavigationCompleted += (_, _) => everLoaded = true;
             core.NavigationCompleted += (_, e) => Log.Write($"[{app.Id}] página {(e.IsSuccess ? "carregada" : "falhou: " + e.WebErrorStatus)}");
             core.WindowCloseRequested += (_, _) => Close();
+            core.ContainsFullScreenElementChanged += (_, _) => FullScreen(core.ContainsFullScreenElement);
             core.ContentLoading += (_, _) => SetMedia(null); // another page, nothing playing yet
             core.ProcessFailed += OnProcessFailed;
             await Extensions.Sync(app, core.Profile);
+            await SyncPermission(core);
+            try { await WatchWorkers(core); } catch (Exception e) when (e is COMException or ArgumentException) { Log.Write($"[{app.Id}] service workers: {e.Message}"); }
             if (current.IsDisposed) return;
             core.Navigate(app.Url);
         }
@@ -198,19 +246,25 @@ sealed partial class AppWindow : ChromeForm
         }
     }
 
-    internal void OnPermission(object? s, CoreWebView2PermissionRequestedEventArgs e)
+    internal async void OnPermission(object? s, CoreWebView2PermissionRequestedEventArgs e)
     {
         if (e.PermissionKind != CoreWebView2PermissionKind.Notifications || !app.SameOrigin(e.Uri)) return; // the usual prompt
         e.State = app.Notifications ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
-        e.SavesInProfile = false; // so the option in the manager keeps deciding
+        e.SavesInProfile = true; // for the service worker; SyncPermission keeps it as the option in the manager says
         e.Handled = true;
+        // Saved before the page hears the answer: its service worker may notify at once.
+        using var wait = e.GetDeferral();
+        try { await ((CoreWebView2)s!).Profile.SetPermissionStateAsync(e.PermissionKind, new Uri(app.Url).GetLeftPart(UriPartial.Authority), e.State); }
+        catch (Exception x) when (x is COMException or InvalidOperationException or ArgumentException) { Log.Write($"[{app.Id}] permissão: {x.Message}"); }
     }
 
     void OnNotification(object? s, CoreWebView2NotificationReceivedEventArgs e)
     {
         e.Handled = true;
         var n = e.Notification;
-        if (!Notify(n.Title, n.Body, n.Tag, "", () => n.ReportClicked())) return;
+        var notice = new Notice(n.Title, n.Body, n.Tag == "" ? Guid.NewGuid().ToString("N") : n.Tag) { Silent = n.IsSilent, Stay = n.RequiresInteraction };
+        if (!Notify(notice, "script", _ => { Reveal(); n.ReportClicked(); }, n.ReportClosed)) return;
+        n.CloseRequested += (_, _) => Toasts.Remove(app, notice.Tag, "script");
         n.ReportShown();
     }
 
@@ -229,34 +283,64 @@ sealed partial class AppWindow : ChromeForm
                 case "mini": mini = (new Size(m.GetProperty("width").GetInt32(), m.GetProperty("height").GetInt32()), Environment.TickCount64); break;
                 case "media": SetMedia(m.GetProperty("active").GetBoolean() ? new Media(Line(Get("title")), Line(Get("artist")), m.GetProperty("playing").GetBoolean(), m.GetProperty("previous").GetBoolean(), m.GetProperty("next").GetBoolean()) : null); break;
                 case "badge": badgeFromPage = true; SetBadge(m.GetProperty("count").GetInt32()); break;
-                case "notify": Notify(Get("title"), Get("body"), Get("tag"), Get("url"), null); break;
+                case "notify":
+                    var (scope, tag, url) = (Get("scope"), Get("tag"), Get("url"));
+                    var buttons = m.GetProperty("actions").EnumerateArray().Select(a => (a.GetProperty("action").GetString() ?? "", a.GetProperty("title").GetString() ?? "")).ToList();
+                    var notice = new Notice(Get("title"), Get("body"), tag) { Silent = m.GetProperty("silent").GetBoolean(), Stay = m.GetProperty("stay").GetBoolean(), Icon = Get("icon"), Image = Get("image"), Actions = buttons };
+                    Notify(notice, "worker", action => Answer("click", action), () => Answer("close", ""));
+                    void Answer(string what, string action) => OnNotice(what, scope, tag, action, url);
+                    break;
+                case "unnotify": Toasts.Remove(app, Get("tag"), "worker"); break;
+                case "open" when Environment.TickCount64 - noticeClicked < 10_000: Reveal(); OpenLink(Get("url")); break; // only because the user pressed a notification
             }
         }
         catch (Exception x) when (x is JsonException or InvalidOperationException or KeyNotFoundException or FormatException) { Log.Write($"[{app.Id}] mensagem inválida: {x.Message}"); }
     }
 
-    bool Notify(string title, string body, string tag, string url, Action? clicked)
+    long noticeClicked = -10_000;
+
+    /// <summary>Tells the page what was done to a notification, for its service worker to decide what follows.</summary>
+    void OnNotice(string what, string scope, string tag, string action, string url)
+    {
+        if (what == "click")
+        {
+            noticeClicked = Environment.TickCount64;
+            if (action == "" || suspended) Reveal(); // a button, such as "mark as read", may not need the window
+        }
+        if (suspended || web.CoreWebView2 is not { } core || !app.SameOrigin(core.Source)) return;
+        core.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "notification", @event = what, scope, tag, action, url }));
+    }
+
+    void OpenLink(string url)
+    {
+        if (url == "" || web.CoreWebView2 is not { } core || url == core.Source) return;
+        if (app.SameOrigin(url)) core.Navigate(url);
+        else if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") OpenOutside(uri);
+    }
+
+    bool Notify(Notice notice, string group, Action<string> clicked, Action closed)
     {
         if (muted || Store.Settings.Quiet || !app.Notifications) return false;
         Lifetimes.Count(app.Id, l => l.Notifications++);
-        Toasts.Show(app, title, body, tag, () => BeginInvoke(() =>
-        {
-            Reveal();
-            try
-            {
-                clicked?.Invoke();
-                if (url != "" && app.SameOrigin(url)) web.CoreWebView2?.Navigate(url);
-            }
-            catch (Exception e) { Log.Write($"[{app.Id}] clique na notificação: {e.Message}"); }
-        }));
+        Toasts.Show(app, notice, group, action => Later(() => clicked(action)), () => Later(closed));
         return true;
+
+        void Later(Action answer)
+        {
+            if (IsDisposed) return;
+            BeginInvoke(() => { try { answer(); } catch (Exception e) { Log.Write($"[{app.Id}] resposta à notificação: {e.Message}"); } });
+        }
     }
 
     internal void OnNewWindow(object? s, CoreWebView2NewWindowRequestedEventArgs e)
     {
         if (app.SameOrigin(e.Uri) || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto" or "tel")) { OpenPage(e); return; }
         e.Handled = true;
-        if (!e.IsUserInitiated) return;
+        if (e.IsUserInitiated) OpenOutside(uri);
+    }
+
+    void OpenOutside(Uri uri)
+    {
         try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
         catch (System.ComponentModel.Win32Exception x) { Log.Write($"[{app.Id}] link externo: {x.Message}"); }
     }
@@ -363,7 +447,7 @@ sealed partial class AppWindow : ChromeForm
         Lifetimes.Count(app.Id, l => l.Songs++);
         announced = m.Title + "\n" + m.Artist;
         if (!app.Songs || muted || Store.Settings.Quiet || ActiveForm == this) return;
-        Toasts.Show(app, m.Title, m.Artist, "song", () => BeginInvoke(Reveal), silent: true);
+        Toasts.Show(app, new Notice(m.Title, m.Artist, "song") { Silent = true }, "song", _ => BeginInvoke(Reveal));
     }
 
     static string Line(string s) => string.Concat(s.Where(c => !char.IsControl(c))) is var t && t.Length > 200 ? t[..200] : t;
@@ -435,9 +519,9 @@ sealed partial class AppWindow : ChromeForm
     void SaveBounds()
     {
         if (!everShown || !Store.Apps.Contains(app)) return;
-        var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        var r = NormalBounds;
         app.Bounds = [r.X, r.Y, r.Width, r.Height];
-        app.Maximized = WindowState == FormWindowState.Maximized;
+        app.Maximized = WasMaximized;
         Store.Save();
     }
 
@@ -448,6 +532,6 @@ sealed partial class AppWindow : ChromeForm
     }
 
     static string Short(string s) => s.Length > 120 ? s[..120] : s;
-    static string ReadBridge() { using var r = new StreamReader(typeof(AppWindow).Assembly.GetManifestResourceStream("bridge.js")!); return r.ReadToEnd(); }
+    static string ReadScript(string name) { using var r = new StreamReader(typeof(AppWindow).Assembly.GetManifestResourceStream(name)!); return r.ReadToEnd(); }
     [GeneratedRegex(@"^\s*[\(\[](\d{1,6})\+?[\)\]]")] private static partial Regex TitleCount();
 }

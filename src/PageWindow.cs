@@ -69,6 +69,7 @@ sealed class PageWindow : ChromeForm
         core.SourceChanged += (_, _) => Retitle();
         core.DocumentTitleChanged += (_, _) => Retitle();
         core.WindowCloseRequested += (_, _) => Close();
+        core.ContainsFullScreenElementChanged += (_, _) => FullScreen(core.ContainsFullScreenElement);
         core.ProcessFailed += (_, e) => { if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke(Close); };
         return core;
     }

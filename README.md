@@ -14,12 +14,12 @@ We wanted more options for each app, and one place to control them all. So we bu
 | | |
 |---|---|
 | 📌 **Stays in the tray** | Closing a window can keep the app running, put it to sleep to save memory, or quit it. You choose for each app. |
-| 🔔 **Notifies** | Notifications carry the app's own name and icon, with badges on the taskbar and in the tray. |
+| 🔔 **Notifies** | Notifications carry the app's own name and icon, with their pictures and buttons, and badges on the taskbar and in the tray. |
 | 🎵 **Music** | Previous, play or pause, and next on the taskbar preview, for apps that tell Windows what they play. It can also tell you when the song changes. |
 | 🎛️ **Control panel** | Every app on one shelf, with its state and its options. Drag them into the order you like. |
 | 📊 **Pisco's page** | Press the yellow face to see the memory, processor, disk and running time of each app, live. Pisco balances them on his head and tells you which one could sleep. |
 | 🚀 **Starts with Windows** | Only the apps you pick. |
-| 🪟 **Its own window** | A title bar in the app's colour that hides until the mouse reaches the top. Zoom and always on top, too. |
+| 🪟 **Its own window** | A title bar in the app's colour that hides until the mouse reaches the top. Videos fill the whole screen. Zoom and always on top, too. |
 | 🔒 **Separate sign-ins** | Each app has its own profile, or joins a shared space with one set of sign-ins and extensions. Clear its cache, or delete all its data, without touching the others. |
 | 💾 **Backup** | Save your apps, order, icons, options and settings to a file, and restore them here or on another computer. Sign-ins stay out: Windows locks them to each computer. |
 | 🧩 **Extensions** | Install Bitwarden in one click, or other Chrome and Edge extensions from a file, and turn them on app by app. |
@@ -64,7 +64,7 @@ For extensions, install them in Settings and turn them on in each app that shoul
 
 ## ⚠️ Known limits
 
-- **Web Push does not work.** WebView2, the engine underneath, refuses the subscription. Notifications the page itself creates do work, while the app is open or awake in the tray.
+- **Web Push does not work.** WebView2, the engine underneath, refuses the subscription. Notifications the app creates itself, in its page or its service worker, do work while it is open or awake in the tray.
 - Extensions do not get everything a full browser offers. Side panels and keyboard shortcuts may not work.
 - Some services, such as Google, may refuse sign-in in an embedded browser.
 
@@ -76,7 +76,7 @@ There is no account, telemetry or server of ours. Your apps, sign-ins, settings 
 
 - **Signed updates.** From 0.3.1, the app installs an update only if it is signed with a private key that is not kept on GitHub. Taking over the repository is not enough to send you a bad update. The signature covers the version, so an old release cannot be passed off as a new one.
 - **You decide.** Nothing installs until you press **Update**.
-- **Isolated apps.** Each app has its own browser profile unless you move it to the shared space, which works like one browser: sites there stay apart from each other, and its extensions reach every app in it. Pages can only ask MyPWAs for a badge, a notification, a bar colour, music buttons or the size of a mini player.
+- **Isolated apps.** Each app has its own browser profile unless you move it to the shared space, which works like one browser: sites there stay apart from each other, and its extensions reach every app in it. Pages can only ask MyPWAs for a badge, a notification, a bar colour, music buttons or the size of a mini player, and to open a link just after you press one of their notifications.
 - **No disguises.** When a window leaves its app's site, the title bar stays visible and shows the address.
 - **What this cannot cover.** Your first download relies on GitHub, whoever holds the signing key can sign an update, and malware already running as you can change any program you installed.
 
@@ -98,7 +98,8 @@ app\MyPWAs.exe --data C:\temp\mypwas-test
 | `Host.cs` | The single process: tray, commands and windows |
 | `AppWindow.cs`, `ChromeForm.cs` | An app's window, and its title bar |
 | `ManagerForm.cs`, `manager.html` | The control panel |
-| `bridge.js` | Added to pages: badges, notifications, bar colour and music |
+| `bridge.js` | Added to pages: badges, bar colour, music and mini players |
+| `notifications.js`, `Toasts.cs` | Notifications, from pages and service workers to Windows and back |
 | `PageWindow.cs`, `MediaButtons.cs` | Mini players and other windows an app opens, and the music buttons |
 | `Stats.cs` | What Pisco's page measures and counts |
 | `Backup.cs` | Saving and restoring the list of apps |
