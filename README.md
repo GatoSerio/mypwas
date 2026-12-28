@@ -21,6 +21,7 @@ We wanted more options for each app, and one place to control them all. So we bu
 | 🚀 **Starts with Windows** | Only the apps you pick. |
 | 🪟 **Its own window** | A title bar in the app's colour that hides until the mouse reaches the top. Zoom and always on top, too. |
 | 🔒 **Separate sign-ins** | Each app has its own profile. Clear its cache, or delete all its data, without touching the others. |
+| 💾 **Backup** | Save your apps, order, icons, options and settings to a file, and restore them here or on another computer. Sign-ins stay out: Windows locks them to each computer. |
 | 🧩 **Extensions** | Install Bitwarden in one click, or other Chrome and Edge extensions from a file, and turn them on app by app. |
 | 🌍 **Portuguese and English** | With light and dark themes. Choose in the installer, or later in Settings. |
 
@@ -96,6 +97,7 @@ app\MyPWAs.exe --data C:\temp\mypwas-test
 | `bridge.js` | Added to pages: badges, notifications, bar colour and music |
 | `PageWindow.cs`, `MediaButtons.cs` | Mini players and other windows an app opens, and the music buttons |
 | `Stats.cs` | What Pisco's page measures and counts |
+| `Backup.cs` | Saving and restoring the list of apps |
 | `Extensions.cs`, `ExtensionPopup.cs` | Extensions |
 | `setup\` | The one-click installer around the release |
 | `Installer.cs`, `Updater.cs`, `Shell.cs` | Installing, updating and Windows integration |

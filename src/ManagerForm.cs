@@ -69,7 +69,7 @@ sealed class ManagerForm : ChromeForm
             using var doc = JsonDocument.Parse(e.WebMessageAsJson);
             var m = doc.RootElement;
             var type = m.GetProperty("type").GetString();
-            if (type == "ready") { ready = true; Push(); return; }
+            if (type == "ready") { ready = true; Push(); if (waiting is { } file) { waiting = null; Restore(file); } return; }
             if (type == "colour") { Tint(Color.FromArgb(m.GetProperty("r").GetByte(), m.GetProperty("g").GetByte(), m.GetProperty("b").GetByte())); return; }
             if (type == "add") { await Add(m.GetProperty("url").GetString()!); return; }
 
@@ -85,6 +85,11 @@ sealed class ManagerForm : ChromeForm
                 if (Store.Extensions.Find(x => x.Key == m.GetProperty("key").GetString()) is { } gone) await host.RemoveExtension(gone);
                 return;
             }
+            if (type == "backup") { SaveBackup(); return; }
+            if (type == "restore") { PickBackup(); return; }
+            if (type == "restoreNow") { Restore(m.GetProperty("replace").GetBoolean()); return; }
+            if (type == "restoreNot") { plan?.Dispose(); plan = null; return; }
+            if (type == "restoreUndo") { Undo(); return; }
             if (type == "stats") { Watch(m.GetProperty("on").GetBoolean(), m.TryGetProperty("id", out var which) ? which.GetString() : null); return; }
             if (type == "order") { Store.Reorder([.. m.GetProperty("ids").EnumerateArray().Select(i => i.GetString() ?? "")]); Push(); return; }
             if (type == "clearAll") { await Clear(Store.Apps.ToList(), false); return; }
@@ -135,6 +140,69 @@ sealed class ManagerForm : ChromeForm
             }
         });
         if (web.CoreWebView2 is { } core) core.Profile.PreferredColorScheme = Browser.Scheme;
+    }
+
+    Backup.Plan? plan; // read, and waiting for the answer
+    string? waiting; // a file to show once the page is there
+
+    void SaveBackup()
+    {
+        using var dialog = new SaveFileDialog { FileName = Backup.Name, Filter = L.T("Backup do MyPWAs", "MyPWAs backup") + " (*.json)|*.json", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            Backup.Write(dialog.FileName);
+            Send(new { notice = L.T($"Backup guardado com {Store.Apps.Count} apps, em {Path.GetFileName(dialog.FileName)}.", $"Backup saved with {Store.Apps.Count} apps, in {Path.GetFileName(dialog.FileName)}.") });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Send(new { notice = L.T("Não foi possível guardar: ", "Could not save: ") + e.Message }); }
+    }
+
+    void PickBackup()
+    {
+        using var dialog = new OpenFileDialog { Filter = L.T("Backup do MyPWAs", "MyPWAs backup") + " (*.json)|*.json", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
+        if (dialog.ShowDialog(this) == DialogResult.OK) Restore(dialog.FileName);
+    }
+
+    /// <summary>Shows what a backup would change. Nothing changes until the answer.</summary>
+    public void Restore(string file)
+    {
+        if (!ready) { waiting = file; return; }
+        plan?.Dispose();
+        plan = null;
+        try
+        {
+            plan = Backup.Read(file);
+            Send(new { restore = new { file = Path.GetFileName(file), made = plan.Made, apps = plan.Apps.Select(x => x.App.Name), fresh = plan.Apps.Count(x => x.Here == null), gone = plan.Gone.Select(a => a.Name), missing = plan.Missing } });
+        }
+        catch (Exception e) when (e is UserException or IOException or UnauthorizedAccessException) { Send(new { restore = (object?)null, notice = e.Message }); }
+    }
+
+    void Restore(bool replace)
+    {
+        if (plan is not { } chosen) return;
+        plan = null;
+        using (chosen)
+        {
+            try
+            {
+                Backup.Write(Backup.Before);
+                var count = host.Restore(chosen, replace);
+                Log.Write($"backup restaurado: {count} apps");
+                Send(new { notice = L.T($"Feito: {count} apps restauradas. Entra de novo nas que pedirem login.", $"Done: {count} apps restored. Sign in again where asked."), undo = true });
+            }
+            catch (Exception e) { Log.Write("restaurar: " + e); Send(new { notice = L.T("Não foi possível restaurar: ", "Could not restore: ") + e.Message }); }
+        }
+    }
+
+    void Undo()
+    {
+        try
+        {
+            using var old = Backup.Read(Backup.Before);
+            host.Restore(old, true);
+            Send(new { notice = L.T("Está como antes.", "Back as it was.") });
+        }
+        catch (Exception e) { Log.Write("desfazer: " + e.Message); Send(new { notice = L.T("Não foi possível desfazer: ", "Could not undo: ") + e.Message }); }
     }
 
     async void PickExtension()
@@ -275,5 +343,5 @@ sealed class ManagerForm : ChromeForm
 
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Shell.SetManagerIdentity(Handle); }
 
-    protected override void OnFormClosed(FormClosedEventArgs e) { host.Changed -= Push; pulse.Dispose(); base.OnFormClosed(e); }
+    protected override void OnFormClosed(FormClosedEventArgs e) { host.Changed -= Push; pulse.Dispose(); plan?.Dispose(); base.OnFormClosed(e); }
 }

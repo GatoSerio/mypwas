@@ -52,17 +52,26 @@ static partial class Manifest
             try
             {
                 var bytes = await Http.GetByteArrayAsync(icon);
-                if (!Picture(bytes)) continue;
-                using var ms = new MemoryStream(bytes);
-                using var image = Image.FromStream(ms, false, false); // its size, before unpacking it
-                if (image.Width > 4096 || image.Height > 4096) continue;
-                return (Named(), url, new Bitmap(image));
+                if (Decode(bytes) is { } picture) return (Named(), url, picture);
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or ArgumentException or System.Runtime.InteropServices.ExternalException) { } // svg, webp or missing: try the next
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { } // missing: try the next
         }
         return (Named(), url, null);
 
         string Named() => Clean(name) is { Length: > 0 } s ? s : page.Host;
+    }
+
+    /// <summary>A picture from outside. Null when it is not one we open, such as svg or webp, or is too big.</summary>
+    public static Bitmap? Decode(byte[] bytes)
+    {
+        if (!Picture(bytes)) return null;
+        try
+        {
+            using var ms = new MemoryStream(bytes);
+            using var image = Image.FromStream(ms, false, false); // its size, before unpacking it
+            return image.Width > 4096 || image.Height > 4096 ? null : new Bitmap(image);
+        }
+        catch (Exception e) when (e is ArgumentException or System.Runtime.InteropServices.ExternalException) { return null; }
     }
 
     /// <summary>The usual web formats only. Windows would also open older ones, long a source of holes.</summary>

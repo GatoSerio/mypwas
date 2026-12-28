@@ -16,6 +16,8 @@ static class Program
         Store.Load();
         var command = Value("--app") is { } id ? "open " + id
             : Value("--add") is { } url ? "add " + url
+            : Value("--backup") is { } save ? "backup " + Path.GetFullPath(save)
+            : Value("--restore") is { } from ? "restore " + Path.GetFullPath(from)
             : Value("--extension") is { } file ? "extension " + Path.GetFullPath(file)
             : args.Contains("--autostart") ? "autostart"
             : args.Contains("--quit") ? "quit"

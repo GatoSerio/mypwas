@@ -49,6 +49,8 @@ sealed class Host : ApplicationContext
         {
             case "open" when Store.Apps.Find(a => a.Id == parts[1]) is { } app: Open(app); break;
             case "add" when Uri.TryCreate(parts[1], UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https": _ = AddAndOpen(uri); break;
+            case "backup": try { Backup.Write(parts[1]); Log.Write("backup guardado"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("backup: " + e.Message); } break;
+            case "restore": Manage(); manager!.Restore(parts[1]); break; // shows what is in it and asks
             case "extension": _ = AddExtension(parts[1]); break;
             case "autostart": AutoStart(); break;
             case "installed": AutoStart(); Manage(); break;
@@ -115,6 +117,41 @@ sealed class Host : ApplicationContext
         Shell.Register(app);
         Changed?.Invoke();
         return app;
+    }
+
+    /// <summary>Brings back a backup: only the apps missing here, or everything as it was.</summary>
+    public int Restore(Backup.Plan plan, bool replace)
+    {
+        if (replace) foreach (var gone in plan.Gone) Remove(gone); // their sign-ins stay on disk
+        var count = 0;
+        foreach (var (app, icon, here) in plan.Apps)
+        {
+            if (here != null)
+            {
+                if (!replace) continue;
+                Rename(here, app.Name);
+                (here.Url, here.OnClose, here.AutoStart, here.Notifications, here.Songs, here.OnTop, here.Zoom) = (app.Url, app.OnClose, app.AutoStart, app.Notifications, app.Songs, app.OnTop, app.Zoom);
+                if (!here.Extensions.ToHashSet().SetEquals(app.Extensions))
+                {
+                    here.Extensions = app.Extensions;
+                    if (windows.TryGetValue(here.Id, out var w)) _ = w.SyncExtensions();
+                }
+                Apply(here);
+            }
+            else
+            {
+                try { using var picture = icon ?? Icons.Letter(app.Name); Icons.Save(app, picture); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write($"restaurar {app.Id}: {e.Message}"); continue; }
+                Store.Apps.Add(app);
+                Shell.Register(app);
+            }
+            count++;
+        }
+        if (replace) Store.Reorder([.. plan.Apps.Select(x => x.App.Id)]); else Store.Save();
+        if (replace) Store.Change(plan.Settings);
+        Shell.SyncAutoStart();
+        Changed?.Invoke();
+        return count;
     }
 
     public (string State, int Badge) StateOf(PwaConfig app) => windows.TryGetValue(app.Id, out var w) ? (w.State, w.Badge) : ("off", 0);

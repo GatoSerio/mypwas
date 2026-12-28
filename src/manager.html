@@ -76,6 +76,7 @@
   .tools button:hover, .link:hover { background: var(--stage); } .tools button:disabled { opacity: .6; cursor: default; }
   #uses { margin-top: 22px; } .set h2 { font: 600 20px/1.2 var(--name); margin: 18px 0 6px; } .hint { max-width: 560px; color: var(--soft); font-size: 14px; }
   .extension { display: flex; align-items: center; gap: 12px; max-width: 560px; padding-top: 8px; } .extension span { flex: 1; min-width: 0; } .extension small { color: var(--soft); }
+  #plan { max-width: 560px; margin-top: 12px; padding: 18px 20px; border-radius: 10px; background: var(--deep); } #plan h3 { font: 600 20px/1.25 var(--name); } #plan p { margin-top: 6px; color: var(--soft); overflow-wrap: anywhere; } #plan .actions { padding: 0; margin-top: 16px; position: static; background: none; } #plan .quiet:hover { background: var(--stage); } #undo { margin-left: -12px; } #fresh button { margin-left: -12px; }
   .set .link:hover { background: var(--deep); }
   .notice { min-height: 1.45em; margin-top: 6px; color: var(--soft); }
 
@@ -245,6 +246,7 @@
       <button class="main" id="add">Adicionar</button>
     </form>
     <p class="error" id="error" role="alert"></p>
+    <p id="fresh"><button class="link" id="restoreFirst" data-en="Have a backup? Restore it">Tens um backup? Restaura-o</button></p>
   </section>
 
   <section class="app" id="settings" hidden>
@@ -256,7 +258,11 @@
       <label class="switch"><span data-en="Do not disturb: silence every app">Não incomodar: silencia todas as apps</span> <input type="checkbox" role="switch" data-setting="quiet"></label>
       <label class="switch"><span data-en="Look for updates by itself">Procurar atualizações sozinho</span> <input type="checkbox" role="switch" data-setting="autoUpdate"></label>
       <div class="tools"><button id="cacheAll" data-en="Clear the cache of every app">Limpar a cache de todas as apps</button></div>
-      <p class="notice" role="status"></p>
+      <h2>Backup</h2>
+      <p class="hint" data-en="Keeps your apps, their order, icons and options, and these settings. Sign-ins stay out, because Windows locks them to each computer. The file shows the addresses of your apps.">Guarda as tuas apps, a ordem, os ícones, as opções e estas definições. Os logins ficam de fora, porque o Windows os prende a cada computador. O ficheiro mostra os endereços das tuas apps.</p>
+      <div class="tools" id="backupTools"><button id="backup" data-en="Save a backup">Guardar um backup</button><button id="restore" data-en="Restore">Restaurar</button></div>
+      <div id="plan" role="group" aria-labelledby="planTitle" hidden><h3 id="planTitle"></h3><p id="planApps"></p><p id="planMore"></p><div class="actions"><button id="planNew"></button><button id="planAll"></button><button class="quiet" id="planNo" data-en="Cancel">Cancelar</button></div></div>
+      <p class="notice" role="status"></p><button class="link" id="undo" data-en="Undo the restore" hidden>Desfazer o restauro</button>
       <h2 data-en="Extensions">Extensões</h2>
       <p class="hint" data-en="They work inside the apps you choose, and can read everything those apps show. Install only ones you trust.">Funcionam dentro das apps que escolheres e podem ler tudo o que essas apps mostram. Instala só as de confiança.</p>
       <div id="library"></div>
@@ -386,7 +392,7 @@ const says = (a) => ({
 
 function render() {
   const app = apps.find((a) => a.id === chosen);
-  $('app').hidden = !app; $('settings').hidden = chosen !== ABOUT; $('new').hidden = chosen !== null;
+  $('app').hidden = !app; $('settings').hidden = chosen !== ABOUT; $('new').hidden = chosen !== null; $('fresh').hidden = apps.length > 0;
   if (app) {
     $('icon').src = app.icon;
     if (document.activeElement !== $('name')) $('name').value = app.name;
@@ -520,6 +526,28 @@ $('gear').onclick = () => choose(ABOUT);
 $('pal').onclick = () => choose(PISCO);
 $('bitwarden').onclick = () => send('bitwarden');
 $('extensionFile').onclick = () => send('extensionFile');
+$('backup').onclick = () => send('backup');
+$('restore').onclick = $('restoreFirst').onclick = () => send('restore');
+const answer = (type, more) => { $('plan').hidden = true; $('backupTools').hidden = false; send(type, more); $('restore').focus(); };
+$('planAll').onclick = () => answer('restoreNow', { replace: true }); $('planNew').onclick = () => answer('restoreNow', { replace: false }); $('planNo').onclick = () => answer('restoreNot');
+$('undo').onclick = () => { $('undo').hidden = true; send('restoreUndo'); };
+/** What a backup has and what it would change, before anything changes. */
+function offer(p) {
+  choose(ABOUT);
+  $('undo').hidden = true; $('plan').hidden = !p; $('backupTools').hidden = !!p;
+  if (!p) return;
+  const day = new Date(p.made).toLocaleDateString(pt ? 'pt-PT' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), n = p.apps.length, only = !apps.length;
+  $('planTitle').textContent = t(`Backup de ${day}, com ${n} ${n === 1 ? 'app' : 'apps'}`, `Backup from ${day}, with ${n} ${n === 1 ? 'app' : 'apps'}`);
+  $('planApps').textContent = p.apps.join(', ');
+  $('planMore').textContent = [
+    p.gone.length ? t(`Se substituíres tudo, saem da lista: ${p.gone.join(', ')}. Os logins delas ficam guardados.`, `Replacing everything takes these off the list: ${p.gone.join(', ')}. Their sign-ins are kept.`) : '',
+    p.missing.length ? t(`Faltam aqui estas extensões: ${p.missing.join(', ')}. Instala-as e liga-as nas apps que as usam.`, `These extensions are missing here: ${p.missing.join(', ')}. Install them and turn them on in the apps that use them.`) : '',
+  ].filter(Boolean).join(' ');
+  $('planAll').textContent = only ? t('Restaurar', 'Restore') : t('Substituir tudo', 'Replace everything');
+  $('planNew').hidden = only || !p.fresh; $('planNew').textContent = t(`Juntar só as que faltam (${p.fresh})`, `Add only the missing ones (${p.fresh})`);
+  const join = !$('planNew').hidden; $('planNew').className = 'main'; $('planAll').className = join ? 'quiet' : 'main'; // the one that removes nothing stands out
+  $('plan').scrollIntoView({ block: 'nearest' }); (join ? $('planNew') : $('planAll')).focus();
+}
 $('repo').onclick = () => send('repo');
 for (const el of document.querySelectorAll('[data-setting]')) el.onchange = () => send('setting', { key: el.dataset.setting, value: el.type === 'checkbox' ? el.checked : el.value });
 $('name').onkeydown = (e) => {
@@ -715,6 +743,8 @@ chrome.webview.addEventListener('message', ({ data }) => {
   const first = colours.size === 0 && apps.length === 0;
   if ('error' in data || data.added) { $('add').disabled = false; $('add').textContent = t('Adicionar', 'Add'); }
   if ('error' in data) { $('error').textContent = data.error; return; }
+  if ('restore' in data) { offer(data.restore); if (data.restore) return; }
+  if ('undo' in data) $('undo').hidden = false;
   if ('notice' in data) { notice(data.notice); for (const id of ['cache', 'wipe', 'cacheAll', 'bitwarden', 'extensionFile']) $(id).disabled = !!data.busy; return; }
   if (data.settings) {
     settings = data.settings;
