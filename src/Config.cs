@@ -1,0 +1,154 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace MyPWAs;
+
+/// <summary>What closing the window does.</summary>
+enum CloseAction
+{
+    Tray,    // keeps running, so it can still notify
+    Suspend, // stays in the tray but frozen: little memory, no notifications
+    Exit,
+}
+
+sealed class PwaConfig
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Url { get; set; } = "";
+    public CloseAction OnClose { get; set; } = CloseAction.Tray;
+    public bool AutoStart { get; set; }
+    public bool Notifications { get; set; } = true;
+    public bool OnTop { get; set; }
+    /// <summary>Per cent.</summary>
+    public int Zoom { get; set; } = 100;
+    /// <summary>Keys of the extensions it uses.</summary>
+    public List<string> Extensions { get; set; } = [];
+    public int[]? Bounds { get; set; }
+    public bool Maximized { get; set; }
+
+    [JsonIgnore] public string IconPath => Path.Combine(Store.Dir, "icons", Id + ".ico");
+    [JsonIgnore] public string Aumid => (Store.Isolated ? "MyPWAs.Test." : "MyPWAs.App.") + Id;
+
+    public bool SameOrigin(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var a) && Uri.TryCreate(Url, UriKind.Absolute, out var b) &&
+        a.GetLeftPart(UriPartial.Authority).Equals(b.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+}
+
+enum Theme { Auto, Light, Dark }
+
+sealed class Settings
+{
+    /// <summary>auto, pt or en.</summary>
+    public string Language { get; set; } = "pt";
+    public Theme Theme { get; set; }
+    public bool BarAlways { get; set; }
+    /// <summary>Do not disturb: no app notifies.</summary>
+    public bool Quiet { get; set; }
+    public bool AutoUpdate { get; set; } = true;
+}
+
+/// <summary>The interface's two languages, side by side where they are used.</summary>
+static class L
+{
+    public static bool Portuguese => Store.Settings.Language switch
+    {
+        "pt" => true,
+        "en" => false,
+        _ => System.Globalization.CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "pt" || System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pt",
+    };
+    public static string T(string pt, string en) => Portuguese ? pt : en;
+}
+
+static class Store
+{
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+
+    public static string Dir { get; private set; } = "";
+    /// <summary>Running on another data folder (--data): no shortcuts and no start with Windows.</summary>
+    public static bool Isolated { get; private set; }
+    public static List<PwaConfig> Apps { get; private set; } = [];
+    public static List<ExtensionInfo> Extensions { get; private set; } = [];
+    public static Settings Settings { get; private set; } = new();
+    public static event Action? SettingsChanged;
+    public static string InstanceKey => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Dir.ToLowerInvariant())))[..16];
+
+    static string File_ => Path.Combine(Dir, "apps.json");
+    static string ExtensionsFile => Path.Combine(Dir, "extensions.json");
+    static string SettingsFile => Path.Combine(Dir, "settings.json");
+
+    public static void Init(string? dir)
+    {
+        Isolated = dir != null;
+        Dir = Path.GetFullPath(dir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyPWAs"));
+        Directory.CreateDirectory(Path.Combine(Dir, "icons"));
+    }
+
+    public static void Load()
+    {
+        Apps = Read<List<PwaConfig>>(File_) ?? [];
+        Settings = Read<Settings>(SettingsFile) ?? new();
+        Extensions = Read<List<ExtensionInfo>>(ExtensionsFile) ?? [];
+    }
+
+    static T? Read<T>(string path) where T : class
+    {
+        if (!File.Exists(path)) return null;
+        try { return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json); }
+        catch (JsonException e)
+        {
+            // Never overwrite a file that could not be read.
+            File.Copy(path, path + ".bad", true);
+            Log.Write($"{Path.GetFileName(path)} ilegível, copiado para .bad: {e.Message}");
+            return null;
+        }
+    }
+
+    public static void Save() => Write(File_, Apps);
+    public static void SaveExtensions() => Write(ExtensionsFile, Extensions);
+
+    public static void Change(Action<Settings> change)
+    {
+        change(Settings);
+        Write(SettingsFile, Settings);
+        SettingsChanged?.Invoke();
+    }
+
+    static void Write<T>(string path, T value)
+    {
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(value, Json));
+        File.Move(tmp, path, true);
+    }
+
+    public static string NewId(string name) => NewId(name, id => Apps.Any(a => a.Id == id));
+
+    public static string NewId(string name, Func<string, bool> taken)
+    {
+        var slug = new string(name.ToLowerInvariant().Normalize(NormalizationForm.FormD).Where(char.IsAsciiLetterOrDigit).Take(30).ToArray());
+        if (slug == "") slug = "app";
+        var id = slug;
+        for (var i = 2; taken(id); i++) id = slug + i;
+        return id;
+    }
+}
+
+static class Log
+{
+    static readonly Lock Gate = new();
+    public static void Write(string text)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                var path = Path.Combine(Store.Dir, "log.txt");
+                if (File.Exists(path) && new FileInfo(path).Length > 1_000_000) File.Move(path, path + ".old", true);
+                File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {text}{Environment.NewLine}");
+            }
+        }
+        catch (IOException) { }
+    }
+}

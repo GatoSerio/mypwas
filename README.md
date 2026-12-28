@@ -1,0 +1,88 @@
+<p align="center"><img src="src/assets/icon.svg" width="128" alt="MyPWAs icon: a yellow app peeking out from behind the taskbar"></p>
+<h1 align="center">MyPWAs</h1>
+<p align="center">One control panel for all your PWAs on Windows 11.<br>Made in Portugal 🇵🇹</p>
+<p align="center"><img src="docs/manager.png" width="820" alt="The MyPWAs control panel, with the options of one app and a shelf with all of them"></p>
+
+## 💡 Why we built this
+
+We use a lot of PWAs. Installed from the browser, each one is on its own, with few options: close the window and the app is gone, there is no tray icon, and there is nowhere to see and manage them all.
+
+We wanted more options for each app, and one place to control them all. So we built it.
+
+## ✨ What it does
+
+| | |
+|---|---|
+| 📌 **Stays in the tray** | Closing a window can keep the app running, put it to sleep to save memory, or quit it. You choose for each app. |
+| 🔔 **Notifies** | Notifications carry the app's own name and icon, with badges on the taskbar and in the tray. |
+| 🎛️ **Control panel** | Every app on one shelf, with its state and its options. |
+| 🚀 **Starts with Windows** | Only the apps you pick. |
+| 🪟 **Its own window** | A title bar in the app's colour that hides until the mouse reaches the top. Zoom and always on top, too. |
+| 🔒 **Separate sign-ins** | Each app has its own profile. Clear its cache, or delete all its data, without touching the others. |
+| 🧩 **Extensions** | Install Bitwarden in one click, or other Chrome and Edge extensions from a file, and turn them on app by app. |
+| 🌍 **Portuguese and English** | With light and dark themes. It starts in Portuguese; change it in Settings (Definições). |
+
+## 📦 Install
+
+You need Windows 11 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Then, in PowerShell:
+
+```powershell
+Invoke-WebRequest https://github.com/GatoSerio/mypwas/releases/latest/download/MyPWAs.zip -OutFile "$env:TEMP\MyPWAs.zip"
+Expand-Archive "$env:TEMP\MyPWAs.zip" "$env:TEMP\MyPWAs-files" -Force
+& "$env:TEMP\MyPWAs-files\MyPWAs.exe" --install
+```
+
+It installs for your user only, without administrator rights, and adds **MyPWAs** to the Start menu. The program is not code-signed, so Windows may show a warning.
+
+- 🔄 **Update:** it looks for new versions by itself and shows an **Update** button when there is one.
+- 🗑️ **Uninstall:** from Installed apps in Windows Settings. Your apps and sign-ins stay in `%LOCALAPPDATA%\MyPWAs`; delete that folder to remove them too.
+
+## 🖱️ Use
+
+1. Open MyPWAs, paste the address of a PWA and choose **Add**. Its name, icon and start page come from the app itself.
+2. Pick what happens when you close it, and the other options.
+3. Bring the mouse to the top of an app's window to move or close it.
+
+For extensions, install them in Settings and turn them on in each app that should use them. They open from the puzzle piece in the title bar. An extension can read everything the app shows, so install only ones you trust.
+
+## ⚠️ Known limits
+
+- **Web Push does not work.** WebView2, the engine underneath, refuses the subscription. Notifications the page itself creates do work, while the app is open or awake in the tray.
+- Extensions do not get everything a full browser offers. Side panels and keyboard shortcuts may not work.
+- Some services, such as Google, may refuse sign-in in an embedded browser.
+
+## 🔐 Privacy
+
+There is no account, telemetry or server of ours. Your apps, sign-ins and settings stay on your computer. MyPWAs itself contacts GitHub for updates, including Bitwarden's if you install it, and the sites you add.
+
+## 🛠️ Build it
+
+Written in C# with .NET 10, WinForms and WebView2. With the .NET 10 SDK:
+
+```powershell
+dotnet publish src -c Release -o app
+app\MyPWAs.exe --data C:\temp\mypwas-test
+```
+
+`--data` uses a separate data folder and leaves your installed copy alone.
+
+| File | What it does |
+|---|---|
+| `Host.cs` | The single process: tray, commands and windows |
+| `AppWindow.cs`, `ChromeForm.cs` | An app's window, and its title bar |
+| `ManagerForm.cs`, `manager.html` | The control panel |
+| `bridge.js` | Added to pages: badges, notifications and bar colour |
+| `Extensions.cs`, `ExtensionPopup.cs` | Extensions |
+| `Installer.cs`, `Updater.cs`, `Shell.cs` | Installing, updating and Windows integration |
+
+To publish a version, from a clean `main`: `.\release.ps1 0.4.0 -Notes "What changed"`
+
+## 📄 Licence
+
+**Source available, noncommercial.** You may use, change and share MyPWAs for any noncommercial purpose, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Commercial use is not allowed.
+
+MyPWAs is not affiliated with Microsoft or Bitwarden.
+
+---
+
+<p align="center">Made in Portugal 🇵🇹</p>

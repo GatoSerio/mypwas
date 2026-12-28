@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="pt-PT">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>MyPWAs</title>
+<style>
+  /* One hue, taken from the chosen app's icon, floods the window. Lightness is
+     fixed, so white text stays readable whatever the icon. */
+  @property --h { syntax: "<number>"; inherits: true; initial-value: 255; }
+  @property --c { syntax: "<number>"; inherits: true; initial-value: .03; }
+  :root {
+    --ink: #fff;
+    --stage: oklch(.40 var(--c) var(--h));
+    --deep: oklch(.31 calc(var(--c) * .8) var(--h));
+    --shelf: oklch(.23 calc(var(--c) * .55) var(--h));
+    --lit: oklch(.90 calc(var(--c) * .75) var(--h));
+    --soft: oklch(.86 calc(var(--c) * .3) var(--h));
+    --on-ink: var(--deep);
+    --name: Bahnschrift, "Segoe UI Variable Display", "Segoe UI", sans-serif;
+    transition: --h .35s ease-out, --c .35s ease-out;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --ink: oklch(.25 calc(var(--c) * .6) var(--h));
+      --stage: oklch(.86 calc(var(--c) * .7) var(--h));
+      --deep: oklch(.92 calc(var(--c) * .4) var(--h));
+      --shelf: oklch(.97 calc(var(--c) * .15) var(--h));
+      --lit: oklch(.42 var(--c) var(--h));
+      --soft: oklch(.38 calc(var(--c) * .5) var(--h));
+      --on-ink: #fff;
+      color-scheme: light;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  main { scrollbar-width: thin; scrollbar-color: var(--soft) transparent; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { display: grid; grid-template-rows: 1fr auto auto; background: var(--stage); color: var(--ink); font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", sans-serif; user-select: none; overflow: hidden; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+  main { overflow: auto; display: grid; min-height: 0; }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); }
+  .who { padding: 44px 40px 32px 48px; display: flex; flex-direction: column; align-items: flex-start; }
+  .who img { width: 112px; height: 112px; border-radius: 24px; }
+  .title { width: 100%; margin: 26px 0 0 -8px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font: 600 58px/1.12 var(--name); font-stretch: 85%; letter-spacing: -.015em; text-overflow: ellipsis; user-select: text; }
+  .title:hover { background: var(--deep); }
+  .title:focus { background: var(--deep); outline: 2px solid var(--lit); outline-offset: 0; }
+  .state { margin-top: 6px; font-size: 18px; }
+  .address { max-width: 100%; margin-top: 2px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 32px; align-items: center; }
+  .main { padding: 12px 30px; border-radius: 10px; background: var(--ink); color: var(--on-ink); font-weight: 600; font-size: 17px; }
+  .main:hover { background: var(--lit); }
+  .main:disabled { opacity: .6; cursor: default; }
+  .quiet { padding: 12px 16px; border-radius: 10px; }
+  .quiet:hover { background: var(--deep); }
+
+  .how { background: var(--deep); padding: 44px 32px 32px; }
+  fieldset { border: 0; padding: 0; }
+  legend, .how h2 { font: 600 20px/1.2 var(--name); padding: 0; margin-bottom: 12px; }
+  .choice { display: grid; grid-template-columns: 20px 1fr; gap: 2px 12px; padding: 9px 12px; margin: 0 -12px; border-radius: 8px; cursor: pointer; }
+  .choice:hover, .switch:hover { background: var(--stage); }
+  .choice input { grid-row: span 2; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--ink); }
+  .choice small { font-size: 13.5px; color: var(--soft); }
+  .switches { margin-top: 26px; }
+  .switch { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; margin: 0 -12px; border-radius: 8px; cursor: pointer; }
+  .switch input { appearance: none; flex: none; width: 42px; height: 24px; border-radius: 12px; border: 2px solid var(--soft); position: relative; cursor: pointer; }
+  .switch input::before { content: ""; position: absolute; width: 12px; height: 12px; left: 4px; top: 4px; border-radius: 50%; background: var(--soft); transition: transform .15s; }
+  .switch input:checked { background: var(--ink); border-color: var(--ink); }
+  .switch input:checked::before { transform: translateX(18px); background: var(--on-ink); }
+  .switch select { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--soft); background: var(--stage); color: var(--ink); font: inherit; }
+  .tools { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px -12px 0; }
+  .tools button, .link { padding: 8px 12px; border-radius: 8px; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+  .tools button:hover, .link:hover { background: var(--stage); } .tools button:disabled { opacity: .6; cursor: default; }
+  #uses { margin-top: 22px; } .set h2 { font: 600 20px/1.2 var(--name); margin: 18px 0 6px; } .hint { max-width: 560px; color: var(--soft); font-size: 14px; }
+  .extension { display: flex; align-items: center; gap: 12px; max-width: 560px; padding-top: 8px; } .extension span { flex: 1; min-width: 0; } .extension small { color: var(--soft); }
+  .set .link:hover { background: var(--deep); }
+  .notice { min-height: 1.45em; margin-top: 6px; color: var(--soft); }
+
+  .who, .set { background: var(--stage); }
+  .set { padding: 44px 40px 32px 48px; }
+  .set h1 { font: 600 44px/1.1 var(--name); font-stretch: 85%; letter-spacing: -.015em; margin-bottom: 18px; }
+  .set .switch { max-width: 560px; } .set .switch:hover, .set .tools button:hover { background: var(--deep); }
+  .set .switch select { background: var(--deep); }
+  details { border-top: 1px solid var(--stage); } details:last-of-type { border-bottom: 1px solid var(--stage); }
+  summary { padding: 10px 0; cursor: pointer; font-weight: 600; } details p { padding: 0 0 14px; color: var(--soft); }
+  .about { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 16px; align-items: center; margin-top: 30px; }
+  .about svg { width: 72px; height: 72px; grid-row: span 2; } .about h2 { margin: 0; align-self: end; }
+  .about p { align-self: start; color: var(--soft); } .about .tools { grid-column: 1 / -1; }
+
+  .new { align-content: center; padding: 40px 48px; display: grid; gap: 18px; }
+  .new h1 { font: 600 58px/1.05 var(--name); font-stretch: 85%; letter-spacing: -.015em; }
+  .new p { max-width: 56ch; color: var(--soft); font-size: 16px; }
+  .new form { display: flex; flex-wrap: wrap; gap: 10px; max-width: 760px; }
+  .new input { flex: 1 1 280px; min-width: 0; padding: 12px 18px; font-size: 19px; border: 2px solid var(--soft); border-radius: 10px; background: var(--deep); user-select: text; }
+  .new input:focus { outline: 0; border-color: var(--ink); }
+  .new input::placeholder { color: var(--soft); opacity: .75; }
+  .error { min-height: 1.45em; }
+
+  #update { grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 20px 10px 48px; background: var(--lit); color: var(--shelf); }
+  #update button { padding: 7px 18px; border-radius: 8px; background: var(--shelf); color: var(--lit); font-weight: 600; }
+  #update button:disabled { opacity: .7; cursor: default; }
+  #update button:focus-visible { outline-color: var(--shelf); }
+  nav { grid-row: 3; }
+
+  /* The shelf speaks the taskbar's language: a bar for an open window, a dot for the tray. */
+  nav { --tile: 72px; --pic: 48px; background: var(--shelf); padding: 12px 40px 10px; display: flex; gap: 6px; min-width: 0; }
+  #apps { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  /* Icons fade out on a side that has more of them. */
+  #apps { --l: 0px; --r: 0px; mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+  #apps.before { --l: 36px; } #apps.after { --r: 36px; }
+  nav button { position: relative; flex: none; width: var(--tile); height: calc(var(--tile) + 8px); border-radius: 12px; display: grid; justify-items: center; padding-top: calc((var(--tile) - var(--pic)) / 2); }
+  nav :focus-visible { outline-offset: -3px; }
+  nav button:hover { background: var(--deep); }
+  nav button[aria-current=true] { background: var(--stage); }
+  nav img { width: var(--pic); height: var(--pic); border-radius: 23%; }
+  nav .suspended img { opacity: .45; }
+  nav button::after { content: ""; position: absolute; bottom: 7px; height: 4px; border-radius: 2px; width: 0; background: var(--lit); transition: width .2s; }
+  nav .open::after { width: 24px; }
+  nav .tray::after { width: 4px; }
+  nav .suspended::after { width: 4px; opacity: .5; }
+  nav b { position: absolute; top: 4px; right: 6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #c4232f; color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
+  /* Never open, so without the room the apps keep for the mark. */
+  nav .plus, nav .gear { height: var(--tile); padding: 0; place-items: center; color: var(--soft); }
+  nav .gear { margin-left: auto; } nav .gear span { display: grid; place-items: center; width: var(--pic); height: var(--pic); } nav .gear svg { width: 58%; }
+  nav .plus span { display: grid; place-items: center; width: var(--pic); height: var(--pic); border-radius: 23%; border: 2px dashed var(--soft); }
+  nav .plus svg { width: 40%; }
+
+  /* Beside a longer list of options, the buttons stay in view. */
+  @media (min-width: 761px) { .who { padding-bottom: 0; } .actions { position: sticky; bottom: 0; padding-bottom: 28px; background: var(--stage); } }
+  /* Narrow: one column, with the icon beside the name so the options stay in reach. */
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; align-content: start; }
+    .who { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; padding: 28px 24px 20px; }
+    .who img { width: 76px; height: 76px; border-radius: 17px; grid-row: span 3; }
+    .title { font-size: 36px; margin-top: 0; }
+    .state { margin-top: 0; font-size: 16px; }
+    .actions { grid-column: 1 / -1; padding-top: 18px; }
+    .how { padding: 24px; } .set { padding: 28px 24px 20px; } .set h1 { font-size: 36px; margin-bottom: 10px; }
+    .new { padding: 28px 24px; } .new h1 { font-size: 40px; }
+    nav { padding-inline: 16px; } #update { padding-inline: 24px 16px; }
+    main { background: linear-gradient(var(--stage) 50%, var(--deep) 50%); }
+    main:has(.new:not([hidden])) { background: none; }
+  }
+  /* Short: everything a size down, so the shelf does not take the window. */
+  @media (max-height: 600px) {
+    .who { padding-top: 28px; padding-bottom: 18px; } .how { padding-top: 28px; padding-bottom: 16px; }
+    .title { font-size: 40px; margin-top: 14px; } .who img { width: 76px; height: 76px; border-radius: 17px; }
+    .state { font-size: 16px; margin-top: 0; }
+    .actions { padding-top: 16px; } .main { padding: 9px 22px; font-size: 16px; } .quiet { padding: 9px 12px; }
+    .choice { padding-block: 6px; } .switches { margin-top: 12px; } .switch { padding-block: 7px; }
+    .new { padding-block: 24px; gap: 12px; } .new h1 { font-size: 40px; } .new input { font-size: 17px; padding-block: 9px; }
+    nav { --tile: 56px; --pic: 38px; padding-block: 6px; }
+  }
+  @media (max-width: 760px) and (max-height: 600px) {
+    .who { padding-top: 22px; } .who img { width: 60px; height: 60px; border-radius: 14px; } .title { font-size: 30px; margin-top: 0; } .how { padding-top: 18px; }
+  }
+  @media (max-width: 480px) {
+    nav { --tile: 56px; --pic: 38px; padding: 8px 10px; }
+    .who, .how, .new, .set { padding-inline: 18px; }
+    .title { font-size: 28px; } .who img { width: 60px; height: 60px; border-radius: 14px; } .who { column-gap: 14px; }
+    .new h1 { font-size: 32px; } .main { padding-inline: 20px; } .quiet { padding-inline: 10px; } .actions { gap: 6px; }
+    #form { display: grid; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, :root { transition: none !important; } }
+</style>
+<body>
+<main>
+  <section class="app" id="app" hidden>
+    <div class="who">
+      <img id="icon" alt="">
+      <input class="title" id="name" aria-label="Nome da app" spellcheck="false" maxlength="60">
+      <p class="state" id="state" role="status"></p>
+      <p class="address" id="address"></p>
+      <div class="actions" id="actions">
+        <button class="main" id="open">Abrir</button>
+        <button class="quiet" id="quit" data-en="Quit app">Sair da app</button>
+        <button class="quiet" id="remove" data-en="Remove">Remover</button>
+      </div>
+      <div class="actions" id="confirm" hidden>
+        <span id="question"></span>
+        <button class="main" id="yes"></button>
+        <button class="quiet" id="no" data-en="Cancel">Cancelar</button>
+      </div>
+    </div>
+    <div class="how">
+      <fieldset id="close">
+        <legend data-en="When I close the window">Quando fecho a janela</legend>
+        <label class="choice"><input type="radio" name="close" value="Tray"><span data-en="Stays in the tray">Fica no tray</span><small data-en="Keeps running and can notify.">Continua viva e pode notificar.</small></label>
+        <label class="choice"><input type="radio" name="close" value="Suspend"><span data-en="Sleeps in the tray">Adormece no tray</span><small data-en="Saves memory, but does not notify.">Poupa memória, mas não notifica.</small></label>
+        <label class="choice"><input type="radio" name="close" value="Exit"><span data-en="Quits">Sai</span><small data-en="Closes for good, as in a browser.">Fecha de vez, como no browser.</small></label>
+      </fieldset>
+      <div class="switches">
+        <label class="switch"><span data-en="Starts with Windows">Arranca com o Windows</span> <input type="checkbox" role="switch" id="autoStart"></label>
+        <label class="switch"><span data-en="Can notify">Pode notificar</span> <input type="checkbox" role="switch" id="notifications"></label>
+        <label class="switch"><span data-en="Always on top">Sempre à frente</span> <input type="checkbox" role="switch" id="onTop"></label>
+        <label class="switch"><span data-en="Zoom">Zoom</span> <select id="zoom"><option value="75">75%<option value="90">90%<option value="100">100%<option value="110">110%<option value="125">125%<option value="150">150%<option value="175">175%</select></label>
+      </div>
+      <div id="uses" hidden><h2 data-en="Extensions">Extensões</h2><div id="useList"></div></div>
+      <div class="tools">
+        <button id="cache" data-en="Clear cache">Limpar cache</button>
+        <button id="wipe" data-en="Delete all data">Apagar todos os dados</button>
+      </div>
+      <p class="notice" role="status"></p>
+    </div>
+  </section>
+
+  <section class="new" id="new" hidden>
+    <h1 data-en="Which app shall we add?">Que app juntamos?</h1>
+    <p data-en="Paste the address you use in the browser. The name and icon come from the app itself.">Cola o endereço que usas no browser. O nome e o ícone vêm da própria app.</p>
+    <form id="form" novalidate>
+      <input id="url" aria-label="Endereço da app" placeholder="https://" autocomplete="off" spellcheck="false">
+      <button class="main" id="add">Adicionar</button>
+    </form>
+    <p class="error" id="error" role="alert"></p>
+  </section>
+
+  <section class="app" id="settings" hidden>
+    <div class="set">
+      <h1 data-en="Settings">Definições</h1>
+      <label class="switch"><span data-en="Language">Idioma</span> <select data-setting="language"><option value="auto" data-en="Same as Windows">Igual ao Windows<option value="pt">Português<option value="en">English</select></label>
+      <label class="switch"><span data-en="Theme, here and in the apps">Tema, aqui e nas apps</span> <select data-setting="theme"><option value="Auto" data-en="Same as Windows">Igual ao Windows<option value="Light" data-en="Light">Claro<option value="Dark" data-en="Dark">Escuro</select></label>
+      <label class="switch"><span data-en="Title bar always visible">Barra de título sempre visível</span> <input type="checkbox" role="switch" data-setting="barAlways"></label>
+      <label class="switch"><span data-en="Do not disturb: silence every app">Não incomodar: silencia todas as apps</span> <input type="checkbox" role="switch" data-setting="quiet"></label>
+      <label class="switch"><span data-en="Look for updates by itself">Procurar atualizações sozinho</span> <input type="checkbox" role="switch" data-setting="autoUpdate"></label>
+      <div class="tools"><button id="cacheAll" data-en="Clear the cache of every app">Limpar a cache de todas as apps</button></div>
+      <p class="notice" role="status"></p>
+      <h2 data-en="Extensions">Extensões</h2>
+      <p class="hint" data-en="They work inside the apps you choose, and can read everything those apps show. Install only ones you trust.">Funcionam dentro das apps que escolheres e podem ler tudo o que essas apps mostram. Instala só as de confiança.</p>
+      <div id="library"></div>
+      <div class="tools"><button id="bitwarden" data-en="Install Bitwarden">Instalar o Bitwarden</button><button id="extensionFile" data-en="Install from a file (.zip or .crx)">Instalar de um ficheiro (.zip ou .crx)</button></div>
+    </div>
+    <div class="how">
+      <h2 data-en="Help">Ajuda</h2>
+      <details name="help"><summary data-en="How do I move or close a window?">Como movo ou fecho uma janela?</summary><p data-en="Bring the mouse to the top edge and wait a moment. The bar appears, to drag the window or minimise, maximise and close it.">Leva o rato ao topo da janela e espera um instante. Aparece a barra, para arrastar, minimizar, maximizar e fechar.</p></details>
+      <details name="help"><summary data-en="Where does an app go when I close it?">Para onde vai a app quando a fecho?</summary><p data-en="To the tray, next to the clock. Windows may hide the icon behind the ^ arrow; drag it out to keep it in sight. To end the app, right-click its icon and choose Quit.">Para o tray, ao lado do relógio. O Windows pode esconder o ícone na seta ^; arrasta-o para fora para o teres à vista. Para terminar a app, clica com o botão direito no ícone e escolhe Sair.</p></details>
+      <details name="help"><summary data-en="Why do some notifications not arrive?">Porque não chegam algumas notificações?</summary><p data-en="They arrive while the app is open or awake in the tray. Apps that rely on Web Push cannot notify here, because Windows does not offer it to programs like this one. For those, keep the browser's version too.">Chegam com a app aberta ou acordada no tray. As apps que dependem de Web Push não conseguem notificar aqui, porque o motor usado não o suporta. Nessas, mantém também a versão do browser.</p></details>
+      <details name="help"><summary data-en="An app is showing an old version">Uma app mostra uma versão antiga</summary><p data-en="Choose the app and clear its cache. You stay signed in. Delete all data goes further: it signs you out and erases what the app keeps only on this computer.">Escolhe a app e limpa a cache. O login mantém-se. Apagar todos os dados vai mais longe: termina a sessão e elimina o que a app só guarda neste computador.</p></details>
+      <details name="help"><summary data-en="Do the apps share sign-ins?">As apps partilham o login?</summary><p data-en="No. Each has its own, separate from your browser's. Some services, such as Google, may refuse to sign in here.">Não. Cada uma tem o seu, separado do teu browser. Alguns serviços, como a Google, podem recusar o login aqui.</p></details>
+      <details name="help"><summary data-en="How do I use Bitwarden here?">Como uso o Bitwarden aqui?</summary><p data-en="Install it in Settings and turn it on in each app that needs it. Then bring the mouse to the top of that app's window and press the puzzle piece. As every app is separate, you sign in to Bitwarden once in each.">Instala-o nas Definições e liga-o em cada app que precise dele. Depois leva o rato ao topo da janela dessa app e carrega na peça de puzzle. Como cada app é separada, tens de entrar no Bitwarden uma vez em cada uma.</p></details>
+      <div class="about">
+        <!--icon-->
+        <h2>MyPWAs</h2><p id="version" role="status"></p>
+        <div class="tools"><button id="check" data-en="Look for updates">Procurar atualizações</button><button id="repo" data-en="Code on GitHub">Código no GitHub</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="update" role="status" hidden><span id="news"></span><button id="get">Atualizar</button></div>
+<nav id="shelf" aria-label="Apps">
+  <div id="apps"></div>
+  <button class="plus" id="plus" title="Adicionar app" aria-label="Adicionar app"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></button>
+  <button class="gear" id="gear"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></span></button>
+</nav>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const send = (type, more) => chrome.webview.postMessage({ type, ...more });
+const NEUTRAL = [255, .03];
+const ABOUT = '?', BLUE = [268, .12];
+let apps = [], chosen = null; // null is the "add" page, ABOUT the settings
+let pt = true;
+const t = (p, e) => (pt ? p : e);
+
+/** Text written in the page is Portuguese; data-en holds the English. */
+function language(isPt) {
+  pt = isPt;
+  document.documentElement.lang = pt ? 'pt-PT' : 'en';
+  for (const el of document.querySelectorAll('[data-en]')) {
+    el.dataset.pt ??= el.textContent.trim();
+    el.textContent = pt ? el.dataset.pt : el.dataset.en;
+  }
+  $('name').setAttribute('aria-label', t('Nome da app', 'App name'));
+  $('url').setAttribute('aria-label', t('Endereço da app', 'App address'));
+  for (const [id, text] of [['plus', t('Adicionar app', 'Add app')], ['gear', t('Definições, ajuda e sobre', 'Settings, help and about')]]) { $(id).title = text; $(id).setAttribute('aria-label', text); }
+  $('add').textContent = $('add').disabled ? t('A adicionar', 'Adding') : t('Adicionar', 'Add');
+}
+const colours = new Map();
+
+/** Hue and strength of an icon's main colour: hues vote by how vivid each pixel is. */
+async function colourOf(src) {
+  if (colours.has(src)) return colours.get(src);
+  const img = new Image(); img.src = src;
+  let found = NEUTRAL;
+  try {
+    await img.decode();
+    const n = 48, canvas = new OffscreenCanvas(n, n), g = canvas.getContext('2d');
+    g.drawImage(img, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data, bins = Array.from({ length: 24 }, () => [0, 0, 0]);
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue;
+      const [r, gr, b] = [d[i], d[i + 1], d[i + 2]].map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+      const l = Math.cbrt(.4122214708 * r + .5363325363 * gr + .0514459929 * b);
+      const m = Math.cbrt(.2119034982 * r + .6806995451 * gr + .1073969566 * b);
+      const s = Math.cbrt(.0883024619 * r + .2817188376 * gr + .6299787005 * b);
+      const A = 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, B = .0259040371 * l + .7827717662 * m - .808675766 * s;
+      const c = Math.hypot(A, B);
+      if (c < .03) continue;
+      const bin = bins[Math.floor(((Math.atan2(B, A) / Math.PI + 1) / 2) * 24) % 24];
+      bin[0] += c; bin[1] += A; bin[2] += B;
+    }
+    const best = bins.reduce((a, b) => (b[0] > a[0] ? b : a));
+    if (best[0] > 1.5) found = [(Math.atan2(best[2], best[1]) * 180 / Math.PI + 360) % 360, .105];
+  } catch { /* an icon that cannot be read keeps the neutral colour */ }
+  colours.set(src, found);
+  return found;
+}
+
+const light = matchMedia('(prefers-color-scheme: light)');
+light.addEventListener('change', () => paint(apps.find((a) => a.id === chosen)));
+
+async function paint(app) {
+  const page = chosen;
+  let [h, c] = app ? await colourOf(app.icon) : page === ABOUT ? BLUE : NEUTRAL;
+  if (page !== chosen) return;
+  const root = document.documentElement, now = parseFloat(getComputedStyle(root).getPropertyValue('--h'));
+  h += Math.round((now - h) / 360) * 360; // the short way round the wheel
+  root.style.setProperty('--h', h); root.style.setProperty('--c', c);
+  const px = new OffscreenCanvas(1, 1).getContext('2d');
+  px.fillStyle = light.matches ? `oklch(.86 ${c * .7} ${h})` : `oklch(.40 ${c} ${h})`; px.fillRect(0, 0, 1, 1);
+  const [r, g, b] = px.getImageData(0, 0, 1, 1).data;
+  send('colour', { r, g, b });
+}
+
+let settings = {}, extensions = [];
+const says = (a) => ({
+  off: t('Fechada', 'Closed'),
+  open: t('Aberta', 'Open'),
+  tray: a.notifications && !settings.quiet ? t('No tray, atenta a notificações', 'In the tray, listening for notifications') : t('No tray, em silêncio', 'In the tray, silent'),
+  suspended: t('A dormir no tray', 'Asleep in the tray'),
+}[a.state] + (a.badge > 0 ? `, ${a.badge} ${t('por ler', 'unread')}` : a.badge < 0 ? t(', com novidades', ', with news') : ''));
+
+function render() {
+  const app = apps.find((a) => a.id === chosen);
+  $('app').hidden = !app; $('settings').hidden = chosen !== ABOUT; $('new').hidden = chosen !== null;
+  if (app) {
+    $('icon').src = app.icon;
+    if (document.activeElement !== $('name')) $('name').value = app.name;
+    $('state').textContent = says(app);
+    $('address').textContent = app.url;
+    $('open').textContent = app.state === 'off' ? t('Abrir', 'Open') : t('Mostrar', 'Show');
+    $('quit').hidden = app.state === 'off';
+    for (const r of document.getElementsByName('close')) r.checked = r.value === app.onClose;
+    $('autoStart').checked = app.autoStart; $('notifications').checked = app.notifications; $('onTop').checked = app.onTop; $('zoom').value = app.zoom;
+  }
+  if (app) {
+    $('uses').hidden = !extensions.length;
+    $('useList').replaceChildren(...extensions.map((x) => {
+      const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input');
+      l.className = 'switch'; s.textContent = x.name; i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = app.extensions.includes(x.key);
+      i.onchange = () => send('extension', { id: app.id, key: x.key, value: i.checked });
+      l.append(s, i); return l;
+    }));
+  }
+  $('library').replaceChildren(...extensions.map((x) => {
+    const d = document.createElement('div'), s = document.createElement('span'), v = document.createElement('small'), b = document.createElement('button');
+    d.className = 'extension'; s.textContent = x.name + ' '; v.textContent = x.version; s.append(v);
+    b.className = 'link'; b.textContent = t('Remover', 'Remove'); b.setAttribute('aria-label', `${b.textContent} ${x.name}`);
+    b.onclick = () => { // the second press, on the question, does it
+      if (b.dataset.sure) return send('removeExtension', { key: x.key });
+      b.dataset.sure = 1; b.textContent = t('Remover de todas as apps?', 'Remove from every app?');
+    };
+    d.append(s, b); return d;
+  }));
+  $('bitwarden').hidden = extensions.some((x) => x.key === 'bitwarden');
+  const focused = document.activeElement?.dataset?.id;
+  $('apps').replaceChildren(...apps.map((a) => {
+    const b = document.createElement('button'), i = document.createElement('img');
+    i.src = a.icon; i.alt = '';
+    b.className = a.state; b.dataset.id = a.id; b.title = a.name;
+    b.setAttribute('aria-label', `${a.name}: ${says(a)}`); b.setAttribute('aria-current', a.id === chosen);
+    b.append(i);
+    if (a.badge) { const n = document.createElement('b'); n.textContent = a.badge > 99 ? '99+' : a.badge > 0 ? a.badge : ''; b.append(n); }
+    b.onclick = () => choose(a.id); b.ondblclick = () => send('open', { id: a.id });
+    return b;
+  }));
+  $('plus').setAttribute('aria-current', chosen === null); $('gear').setAttribute('aria-current', chosen === ABOUT);
+  edges();
+  if (focused !== undefined) [...$('apps').children].find((b) => b.dataset.id === focused)?.focus({ preventScroll: true });
+}
+
+/** Which sides of the shelf have more apps than fit. */
+function edges() {
+  const s = $('apps');
+  s.classList.toggle('before', s.scrollLeft > 2);
+  s.classList.toggle('after', s.scrollLeft + s.clientWidth < s.scrollWidth - 2);
+}
+const showChosen = () => $('apps').querySelector('[aria-current=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+$('apps').onscroll = edges;
+$('apps').addEventListener('wheel', (e) => { if (!e.deltaX) { e.preventDefault(); $('apps').scrollLeft += e.deltaY; } }, { passive: false });
+$('plus').onclick = () => { choose(null); $('url').focus(); };
+new ResizeObserver(() => { edges(); showChosen(); }).observe($('apps'));
+
+function choose(id) {
+  if (document.activeElement === $('name')) $('name').blur();
+  chosen = id; asking(null); $('error').textContent = ''; notice('');
+  render(); showChosen(); $('app').parentElement.scrollTop = 0; paint(apps.find((a) => a.id === id));
+}
+
+const notice = (text) => { for (const p of document.querySelectorAll('.notice')) p.textContent = text; };
+/** Asks before doing: null, 'remove' or 'wipe'. */
+let doing = null;
+function asking(what) {
+  doing = what;
+  $('confirm').hidden = !what; $('actions').hidden = !!what;
+  if (!what) return;
+  $('question').textContent = what === 'remove' ? t('Remover do MyPWAs? O login fica guardado.', 'Remove from MyPWAs? The sign-in is kept.')
+    : t('Apagar logins, palavras-passe e tudo o que esta app guarda neste computador? Não dá para recuperar.', 'Delete sign-ins, passwords and everything this app keeps on this computer? This cannot be undone.');
+  $('yes').textContent = what === 'remove' ? t('Remover', 'Remove') : t('Apagar', 'Delete');
+  $('no').focus();
+}
+function clearing(type, more) { notice(t('A limpar…', 'Clearing…')); for (const id of ['cache', 'wipe', 'cacheAll']) $(id).disabled = true; send(type, more); }
+
+$('open').onclick = () => send('open', { id: chosen });
+$('quit').onclick = () => send('quit', { id: chosen });
+$('remove').onclick = () => asking('remove');
+$('wipe').onclick = () => asking('wipe');
+$('no').onclick = () => { const from = doing; asking(null); $(from).focus(); };
+$('yes').onclick = () => { const what = doing; asking(null); if (what === 'remove') send('remove', { id: chosen }); else clearing('clear', { id: chosen, everything: true }); };
+$('cache').onclick = () => clearing('clear', { id: chosen, everything: false });
+$('cacheAll').onclick = () => clearing('clearAll');
+$('zoom').onchange = (e) => send('set', { id: chosen, key: 'zoom', value: +e.target.value });
+$('gear').onclick = () => choose(ABOUT);
+$('bitwarden').onclick = () => send('bitwarden');
+$('extensionFile').onclick = () => send('extensionFile');
+$('repo').onclick = () => send('repo');
+for (const el of document.querySelectorAll('[data-setting]')) el.onchange = () => send('setting', { key: el.dataset.setting, value: el.type === 'checkbox' ? el.checked : el.value });
+$('name').onkeydown = (e) => {
+  if (e.key === 'Escape') $('name').value = apps.find((a) => a.id === chosen)?.name ?? '';
+  if (e.key === 'Enter' || e.key === 'Escape') $('name').blur();
+};
+$('name').onblur = () => {
+  const app = apps.find((a) => a.id === chosen), name = $('name').value.trim();
+  if (!app) return;
+  if (name && name !== app.name) send('rename', { id: app.id, name }); else $('name').value = app.name;
+};
+$('close').onchange = (e) => send('set', { id: chosen, key: 'onClose', value: e.target.value });
+for (const key of ['autoStart', 'notifications', 'onTop']) $(key).onchange = (e) => send('set', { id: chosen, key, value: e.target.checked });
+$('form').onsubmit = (e) => {
+  e.preventDefault();
+  const url = $('url').value.trim();
+  if (!url) { $('error').textContent = t('Falta o endereço da app.', 'The app address is missing.'); $('url').focus(); return; }
+  $('error').textContent = ''; $('add').disabled = true; $('add').textContent = t('A adicionar', 'Adding');
+  send('add', { url });
+};
+
+$('check').onclick = () => send('check');
+$('get').onclick = () => send('update');
+function versions(version, { state, version: latest, problem }) {
+  const busy = state === 'downloading';
+  $('update').hidden = !(state === 'available' || busy);
+  $('news').textContent = problem || (busy ? t(`A descarregar a versão ${latest}. O MyPWAs reinicia no fim.`, `Downloading version ${latest}. MyPWAs restarts at the end.`) : t(`Há uma versão nova: ${latest}. As apps abertas fecham durante a atualização.`, `There is a new version: ${latest}. Open apps close during the update.`));
+  $('get').disabled = busy; $('get').textContent = busy ? t('A atualizar', 'Updating') : t('Atualizar', 'Update');
+  $('check').disabled = state === 'checking';
+  $('version').textContent = `${t('Versão', 'Version')} ${version}.` + ({ checking: t(' A procurar…', ' Looking…'), current: t(' É a mais recente.', ' It is the latest.'), error: ' ' + problem }[state] ?? '');
+}
+
+chrome.webview.addEventListener('message', ({ data }) => {
+  const first = colours.size === 0 && apps.length === 0;
+  if ('error' in data || data.added) { $('add').disabled = false; $('add').textContent = t('Adicionar', 'Add'); }
+  if ('error' in data) { $('error').textContent = data.error; return; }
+  if ('notice' in data) { notice(data.notice); for (const id of ['cache', 'wipe', 'cacheAll', 'bitwarden', 'extensionFile']) $(id).disabled = !!data.busy; return; }
+  if (data.settings) {
+    settings = data.settings;
+    if (pt !== (data.language === 'pt') || !$('gear').title) language(data.language === 'pt');
+    for (const el of document.querySelectorAll('[data-setting]')) { const v = settings[el.dataset.setting]; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
+  }
+  const gone = chosen !== null && chosen !== ABOUT && !data.apps.some((a) => a.id === chosen);
+  apps = data.apps; extensions = data.extensions ?? [];
+  if (data.update) versions(data.version, data.update);
+  if (data.added) { $('url').value = ''; choose(data.added); }
+  else if (gone || (first && apps.length)) choose(apps[0]?.id ?? null);
+  else render();
+});
+language(true);
+send('ready');
+render(); paint(null);
+</script>
+</body>
+</html>
