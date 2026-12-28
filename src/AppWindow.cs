@@ -84,6 +84,7 @@ sealed partial class AppWindow : ChromeForm
     public void Apply()
     {
         TopMost = app.OnTop;
+        foreach (var page in pages) page.TopMost = app.OnTop || page.Floating;
         if (web.CoreWebView2 != null) web.ZoomFactor = app.Zoom / 100.0;
     }
 
@@ -157,7 +158,7 @@ sealed partial class AppWindow : ChromeForm
         }
     }
 
-    void OnPermission(object? s, CoreWebView2PermissionRequestedEventArgs e)
+    internal void OnPermission(object? s, CoreWebView2PermissionRequestedEventArgs e)
     {
         if (e.PermissionKind != CoreWebView2PermissionKind.Notifications || !app.SameOrigin(e.Uri)) return; // the usual prompt
         e.State = app.Notifications ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
@@ -184,7 +185,8 @@ sealed partial class AppWindow : ChromeForm
             string Get(string key) => m.TryGetProperty(key, out var v) ? v.GetString() ?? "" : "";
             switch (type.GetString())
             {
-                case "theme": BarColor = m.GetProperty("rgb") is var c && c.ValueKind == JsonValueKind.Array ? Color.FromArgb(c[0].GetByte(), c[1].GetByte(), c[2].GetByte()) : Icons.Colour(app); break;
+                case "theme": BarColor = m.GetProperty("rgb") is var c && c.ValueKind == JsonValueKind.Array ? Color.FromArgb(c[0].GetByte(), c[1].GetByte(), c[2].GetByte()) : Icons.Colour(app); foreach (var page in pages) page.BarColor = BarColor; break;
+                case "mini": mini = (new Size(m.GetProperty("width").GetInt32(), m.GetProperty("height").GetInt32()), Environment.TickCount64); break;
                 case "badge": badgeFromPage = true; SetBadge(m.GetProperty("count").GetInt32()); break;
                 case "notify": Notify(Get("title"), Get("body"), Get("tag"), Get("url"), null); break;
             }
@@ -208,13 +210,50 @@ sealed partial class AppWindow : ChromeForm
         return true;
     }
 
-    void OnNewWindow(object? s, CoreWebView2NewWindowRequestedEventArgs e)
+    internal void OnNewWindow(object? s, CoreWebView2NewWindowRequestedEventArgs e)
     {
-        if (app.SameOrigin(e.Uri) || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto" or "tel")) return;
+        if (app.SameOrigin(e.Uri) || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto" or "tel")) { OpenPage(e); return; }
         e.Handled = true;
         if (!e.IsUserInitiated) return;
         try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
         catch (System.ComponentModel.Win32Exception x) { Log.Write($"[{app.Id}] link externo: {x.Message}"); }
+    }
+
+    readonly List<PageWindow> pages = [];
+    (Size Size, long At)? mini; // the picture-in-picture window the page is asking for
+
+    /// <summary>The page's own windows get ours, instead of WebView2's with its address bar.</summary>
+    async void OpenPage(CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        using var wait = e.GetDeferral();
+        PageWindow? page = null;
+        try
+        {
+            page = new PageWindow(this, app, e);
+            pages.Add(page);
+            page.FormClosed += (_, _) => pages.Remove(page);
+            var core = await page.Start();
+            if (IsDisposed || page.IsDisposed) { e.Handled = true; return; }
+            e.NewWindow = core;
+            e.Handled = true;
+            // Asked for only now: the page's message and this event come by different ways.
+            var small = !e.WindowFeatures.HasSize && mini is { } asked && Environment.TickCount64 - asked.At < 5000 ? asked.Size : (Size?)null;
+            mini = null;
+            page.Place(e.WindowFeatures, small);
+            page.Show();
+        }
+        catch (Exception x)
+        {
+            // Not handled: WebView2 opens its own window, so the page still gets one.
+            Log.Write($"[{app.Id}] janela da página: {x.Message}");
+            if (page != null) { pages.Remove(page); page.Dispose(); }
+        }
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        foreach (var page in pages.ToArray()) page.Close();
+        base.OnFormClosed(e);
     }
 
     void OnTitle(string title)
@@ -288,7 +327,7 @@ sealed partial class AppWindow : ChromeForm
             web.Visible = false; // before Hide(): afterwards the control does not notice
             Hide();
             Changed?.Invoke();
-            if (app.OnClose == CloseAction.Suspend) Suspend();
+            if (app.OnClose == CloseAction.Suspend && pages.Count == 0) Suspend(); // a mini player needs its app awake
         }
         base.OnFormClosing(e);
     }

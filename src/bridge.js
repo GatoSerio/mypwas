@@ -29,6 +29,13 @@
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
   });
 
+  // WebView2 does not tell the program what size a picture-in-picture window asked for.
+  const mini = window.DocumentPictureInPicture?.prototype, request = mini?.requestWindow;
+  if (request) mini.requestWindow = function (o) {
+    send({ type: 'mini', width: Math.trunc(Number(o?.width)) || 0, height: Math.trunc(Number(o?.height)) || 0 });
+    return request.apply(this, arguments);
+  };
+
   if (window.ServiceWorkerRegistration) {
     ServiceWorkerRegistration.prototype.showNotification = async function (title, o = {}) {
       if (Notification.permission !== 'granted') throw new TypeError('No notification permission has been granted for this origin.');
