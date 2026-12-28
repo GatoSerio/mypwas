@@ -17,6 +17,7 @@ We wanted more options for each app, and one place to control them all. So we bu
 | 🔔 **Notifies** | Notifications carry the app's own name and icon, with badges on the taskbar and in the tray. |
 | 🎵 **Music** | Previous, play or pause, and next on the taskbar preview, for apps that tell Windows what they play. It can also tell you when the song changes. |
 | 🎛️ **Control panel** | Every app on one shelf, with its state and its options. Drag them into the order you like. |
+| 📊 **Pisco's page** | Press the yellow face to see the memory, processor, disk and running time of each app, live. Pisco balances them on his head and tells you which one could sleep. |
 | 🚀 **Starts with Windows** | Only the apps you pick. |
 | 🪟 **Its own window** | A title bar in the app's colour that hides until the mouse reaches the top. Zoom and always on top, too. |
 | 🔒 **Separate sign-ins** | Each app has its own profile. Clear its cache, or delete all its data, without touching the others. |
@@ -64,7 +65,7 @@ For extensions, install them in Settings and turn them on in each app that shoul
 
 ## 🔐 Privacy
 
-There is no account, telemetry or server of ours. Your apps, sign-ins and settings stay on your computer. MyPWAs itself contacts GitHub for updates, including Bitwarden's if you install it, and the sites you add.
+There is no account, telemetry or server of ours. Your apps, sign-ins, settings and usage counts stay on your computer. MyPWAs itself contacts GitHub for updates, including Bitwarden's if you install it, and the sites you add.
 
 ## 🛡️ Security
 
@@ -94,6 +95,7 @@ app\MyPWAs.exe --data C:\temp\mypwas-test
 | `ManagerForm.cs`, `manager.html` | The control panel |
 | `bridge.js` | Added to pages: badges, notifications, bar colour and music |
 | `PageWindow.cs`, `MediaButtons.cs` | Mini players and other windows an app opens, and the music buttons |
+| `Stats.cs` | What Pisco's page measures and counts |
 | `Extensions.cs`, `ExtensionPopup.cs` | Extensions |
 | `setup\` | The one-click installer around the release |
 | `Installer.cs`, `Updater.cs`, `Shell.cs` | Installing, updating and Windows integration |

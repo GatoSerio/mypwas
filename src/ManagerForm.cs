@@ -27,6 +27,7 @@ sealed class ManagerForm : ChromeForm
         Controls.Add(web);
         host.Changed += Push;
         Load += (_, _) => Start();
+        pulse.Tick += (_, _) => _ = Measure();
     }
 
     async void Start()
@@ -84,6 +85,7 @@ sealed class ManagerForm : ChromeForm
                 if (Store.Extensions.Find(x => x.Key == m.GetProperty("key").GetString()) is { } gone) await host.RemoveExtension(gone);
                 return;
             }
+            if (type == "stats") { Watch(m.GetProperty("on").GetBoolean(), m.TryGetProperty("id", out var which) ? which.GetString() : null); return; }
             if (type == "order") { Store.Reorder([.. m.GetProperty("ids").EnumerateArray().Select(i => i.GetString() ?? "")]); Push(); return; }
             if (type == "clearAll") { await Clear(Store.Apps.ToList(), false); return; }
 
@@ -93,6 +95,7 @@ sealed class ManagerForm : ChromeForm
             {
                 case "open": host.Open(app); break;
                 case "quit": host.Quit(app); break;
+                case "sleep": host.Running(app)?.Sleep(); break;
                 case "remove": host.Remove(app); break;
                 case "extension": await host.UseExtension(app, m.GetProperty("key").GetString()!, m.GetProperty("value").GetBoolean()); break;
                 case "clear": await Clear([app], m.GetProperty("everything").GetBoolean()); break;
@@ -182,6 +185,59 @@ sealed class ManagerForm : ChromeForm
         catch (Exception e) { Log.Write("adicionar: " + e); Send(new { error = L.T("Não foi possível adicionar a app: ", "Could not add the app: ") + e.Message }); }
     }
 
+    readonly Meter meter = new();
+    readonly System.Windows.Forms.Timer pulse = new() { Interval = 2000 };
+    string? examined; // the app whose insides are on show
+    bool measuring;
+
+    /// <summary>Measures only while the numbers are on screen.</summary>
+    void Watch(bool on, string? id)
+    {
+        examined = id;
+        pulse.Enabled = on;
+        if (on) _ = Measure();
+    }
+
+    async Task Measure()
+    {
+        if (measuring || !Visible || WindowState == FormWindowState.Minimized || web.CoreWebView2 is not { } core) return;
+        measuring = true;
+        try
+        {
+            host.Clock();
+            var apps = Store.Apps.ToList();
+            var frames = new Dictionary<uint, string> { [core.FrameId] = "" };
+            foreach (var a in apps) foreach (var f in host.Running(a)?.Frames() ?? []) frames[f] = a.Id;
+            if (meter.Stale) { await meter.Read(frames); await Task.Delay(500); }
+            var readings = await meter.Read(frames);
+            var disk = await meter.Disk([.. apps.Select(a => a.Id)]);
+            var insides = apps.Find(a => a.Id == examined) is { } one && host.Running(one) is { } w ? await w.Insides() : null;
+            var pc = new Microsoft.VisualBasic.Devices.ComputerInfo();
+            Send(new
+            {
+                stats = new
+                {
+                    since = Lifetimes.Since,
+                    up = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds,
+                    ram = pc.TotalPhysicalMemory,
+                    free = pc.AvailablePhysicalMemory,
+                    cores = Environment.ProcessorCount,
+                    engine = core.Environment.BrowserVersionString,
+                    processes = readings,
+                    examined,
+                    insides,
+                    apps = apps.Select(a =>
+                    {
+                        var r = host.Running(a);
+                        return new { a.Id, on = r == null ? (double?)null : (DateTime.UtcNow - r.Since).TotalSeconds, canSleep = r?.CanSleep ?? false, playing = r?.Playing?.Title, disk = disk[a.Id], life = Lifetimes.Of(a.Id) };
+                    }),
+                },
+            });
+        }
+        catch (Exception e) { Log.Write("estatísticas: " + e.Message); }
+        finally { measuring = false; }
+    }
+
     void Push() => Push(null);
 
     void Push(string? added) => Send(new
@@ -219,5 +275,5 @@ sealed class ManagerForm : ChromeForm
 
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Shell.SetManagerIdentity(Handle); }
 
-    protected override void OnFormClosed(FormClosedEventArgs e) { host.Changed -= Push; base.OnFormClosed(e); }
+    protected override void OnFormClosed(FormClosedEventArgs e) { host.Changed -= Push; pulse.Dispose(); base.OnFormClosed(e); }
 }

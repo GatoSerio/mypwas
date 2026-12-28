@@ -24,6 +24,8 @@ sealed class PageWindow : ChromeForm
         Controls.Add(web);
     }
 
+    public uint? Frame => web.CoreWebView2?.FrameId;
+
     /// <summary>A picture-in-picture window, which stays above the others as in a browser.</summary>
     public bool Floating { get; private set; }
 

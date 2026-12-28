@@ -125,7 +125,8 @@
   nav b { position: absolute; top: 4px; right: 6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #c4232f; color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
   /* Never open, so without the room the apps keep for the mark. */
   nav .plus, nav .gear { height: var(--tile); padding: 0; place-items: center; color: var(--soft); }
-  nav .gear { margin-left: auto; } nav .gear span { display: grid; place-items: center; width: var(--pic); height: var(--pic); } nav .gear svg { width: 58%; }
+  nav .pal { margin-left: auto; height: var(--tile); padding: 0; place-items: center; } nav .pal::after { display: none; } nav .pal svg { width: var(--pic); }
+  nav .gear span { display: grid; place-items: center; width: var(--pic); height: var(--pic); } nav .gear svg { width: 58%; }
   nav .plus span { display: grid; place-items: center; width: var(--pic); height: var(--pic); border-radius: 23%; border: 2px dashed var(--soft); }
   nav .plus svg { width: 40%; }
 
@@ -165,6 +166,31 @@
     .new h1 { font-size: 32px; } .main { padding-inline: 20px; } .quiet { padding-inline: 10px; } .actions { gap: 6px; }
     #form { display: grid; }
   }
+  /* Pisco's page: he balances the running apps on his head. A plank is as wide as the app's memory. */
+  #stats .who { display: flex; padding-bottom: 0; min-height: 420px; } #stats h1 { font: 600 40px/1.08 var(--name); font-stretch: 85%; letter-spacing: -.015em; text-wrap: balance; }
+  #floppies { color: var(--soft); margin-top: 6px; }
+  #speech { margin-top: 16px; max-width: 46ch; } #speech button { display: block; margin: 4px 0 0 -12px; }
+  #stack { width: 100%; margin-top: auto; padding-top: 24px; display: grid; justify-items: center; }
+  .plank { display: grid; place-items: center; width: 100%; height: 30px; margin-bottom: 2px; padding: 0; position: relative; }
+  .plank i { position: absolute; inset: 0 auto; left: 50%; translate: -50%; min-width: 3px; border-radius: 4px; transition: width .5s; }
+  .plank img { width: 24px; height: 24px; border-radius: 6px; z-index: 1; }
+  .plank:hover i, .plank[aria-expanded=true] i { outline: 2px solid var(--ink); }
+  #pisco { width: 150px; margin-top: 2px; } #pisco svg { display: block; width: 100%; } #pisco .look { transition: transform .15s; }
+  #pisco.off .eyes { animation: none; transform: scaleY(.19); } #sweat { opacity: 0; } #pisco.hot #sweat { opacity: 1; }
+  #ever + .hint { margin-top: 14px; } #stats dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 12px 16px; } #stats dt { color: var(--soft); font-size: 13.5px; } #stats dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; user-select: text; }
+  #stats .how h2 { margin-top: 30px; } #stats .how h2:first-child { margin-top: 0; }
+  #loads { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #loads th { text-align: right; font-weight: 400; } #loads th:first-child, #loads td:first-child { text-align: left; }
+  #loads th button { padding: 4px 0; color: var(--soft); font-size: 13.5px; } #loads th[aria-sort] button { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+  #loads td { text-align: right; padding: 0 0 0 10px; height: 44px; white-space: nowrap; border-top: 1px solid var(--stage); } #loads td:first-child { padding: 0; max-width: 0; width: 100%; }
+  #loads .pick { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0; text-align: left; font-weight: 600; } #loads .pick img, #loads .pick svg { flex: none; width: 26px; height: 26px; border-radius: 6px; } #loads .pick span { overflow: hidden; text-overflow: ellipsis; }
+  #loads tr.row:hover { background: var(--stage); } #loads .off { color: var(--soft); } #loads .off img { opacity: .5; }
+  #loads .spark { width: 56px; height: 22px; vertical-align: middle; margin-right: 8px; } #loads .spark + span { vertical-align: middle; } .line { fill: none; stroke: var(--lit); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  #loads td.inside { height: auto; padding: 8px 0 22px; white-space: normal; border: 0; text-align: left; max-width: none; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 16px; } .chart p { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--soft); } .chart output { color: var(--ink); }
+  .chart svg { display: block; width: 100%; height: 64px; border-bottom: 1px solid var(--soft); } .chart .at { stroke: var(--soft); vector-effect: non-scaling-stroke; }
+  #crew { list-style: none; padding: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 14px 8px; } #crew li { text-align: center; font-size: 12.5px; line-height: 1.3; } #crew svg { width: 44px; display: block; margin: 0 auto 4px; } #crew .eyes { animation: none; transition: transform .4s; transform-origin: 0 124px; } #crew small { display: block; font-size: 12.5px; color: var(--soft); }
+  @media (min-width: 761px) { #stats { grid-template-columns: minmax(0, 1fr) minmax(430px, 1.1fr); } #stats .who { position: sticky; top: 0; height: calc(100vh - var(--below, 102px)); } }
+  @media (max-width: 480px) { #stats h1 { font-size: 30px; } #loads .spark, #loads .since { display: none; } #loads .pick { gap: 8px; } }
   .eyes { transform-origin: 0 129px; animation: blink 3.6s infinite; }
   @keyframes blink { 0%, 86%, 91%, 93%, 98%, 100% { transform: none; } 88%, 89%, 95%, 96% { transform: scaleY(.19); } }
   @media (prefers-reduced-motion: reduce) { *, :root { transition: none !important; animation: none !important; } }
@@ -251,11 +277,33 @@
       </div>
     </div>
   </section>
+
+  <section class="app" id="stats" hidden>
+    <div class="who">
+      <h1 id="carries"></h1>
+      <p id="floppies"></p>
+      <p id="speech"><span></span><button class="link" id="nap" hidden></button></p>
+      <div id="stack"><div id="planks"></div><div id="pisco" class="off"><svg viewBox="50 62 156 110" aria-hidden="true"><path d="M50 172V106a44 44 0 0 1 44-44h68a44 44 0 0 1 44 44v66z" fill="#ffc83d"/><g class="look"><g class="eyes" fill="#1b2452"><rect x="89" y="98" width="26" height="52" rx="11.7"/><rect x="141" y="98" width="26" height="52" rx="11.7"/></g></g><path id="sweat" d="M186 74c8 11 11 17 11 22a11 11 0 0 1-22 0c0-5 3-11 11-22z" fill="#8fb0ff" stroke="#1b2452" stroke-width="3"/></svg></div></div>
+    </div>
+    <div class="how">
+      <h2 data-en="Who does what">Quem faz o quê</h2>
+      <table id="loads"><thead><tr><th><button data-sort="name" data-en="App">App</button></th><th><button data-sort="memory" data-en="Memory">Memória</button></th><th><button data-sort="cpu">CPU</button></th><th class="since"><button data-sort="on" data-en="Running for">Ligada há</button></th></tr></thead><tbody></tbody></table>
+      <h2 data-en="The whole machine">A máquina toda</h2>
+      <dl id="machine"></dl>
+      <h2 data-en="Pisco's helpers">Os ajudantes do Pisco</h2>
+      <p class="hint" data-en="One for each process. The wider the eyes, the harder it works.">Um por processo. Quanto mais abertos os olhos, mais trabalha.</p>
+      <ul id="crew"></ul>
+      <h2 id="sinceTitle"></h2>
+      <dl id="ever"></dl>
+      <p class="hint" data-en="These counts stay on this computer.">Estas contas ficam só neste computador.</p>
+    </div>
+  </section>
 </main>
 <div id="update" role="status" hidden><span id="news"></span><button id="get">Atualizar</button></div>
 <nav id="shelf" aria-label="Apps">
   <div id="apps"></div>
   <button class="plus" id="plus" title="Adicionar app" aria-label="Adicionar app"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></button>
+  <button class="pal" id="pal"><svg viewBox="50 62 156 110" aria-hidden="true"><path d="M50 172V106a44 44 0 0 1 44-44h68a44 44 0 0 1 44 44v66z" fill="#ffc83d"/><g class="eyes" fill="#1b2452"><rect x="89" y="98" width="26" height="52" rx="11.7"/><rect x="141" y="98" width="26" height="52" rx="11.7"/></g></svg></button>
   <button class="gear" id="gear"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></span></button>
 </nav>
 
@@ -263,7 +311,7 @@
 const $ = (id) => document.getElementById(id);
 const send = (type, more) => chrome.webview.postMessage({ type, ...more });
 const NEUTRAL = [255, .03];
-const ABOUT = '?', BLUE = [268, .12];
+const ABOUT = '?', PISCO = '%', BLUE = [268, .12];
 let apps = [], chosen = null; // null is the "add" page, ABOUT the settings
 let pt = true;
 const t = (p, e) => (pt ? p : e);
@@ -278,7 +326,7 @@ function language(isPt) {
   }
   $('name').setAttribute('aria-label', t('Nome da app', 'App name'));
   $('url').setAttribute('aria-label', t('Endereço da app', 'App address'));
-  for (const [id, text] of [['plus', t('Adicionar app', 'Add app')], ['gear', t('Definições, ajuda e sobre', 'Settings, help and about')]]) { $(id).title = text; $(id).setAttribute('aria-label', text); }
+  for (const [id, text] of [['pal', t('Pisco: memória, processador e tempos', 'Pisco: memory, processor and times')], ['plus', t('Adicionar app', 'Add app')], ['gear', t('Definições, ajuda e sobre', 'Settings, help and about')]]) { $(id).title = text; $(id).setAttribute('aria-label', text); }
   $('add').textContent = $('add').disabled ? t('A adicionar', 'Adding') : t('Adicionar', 'Add');
 }
 const colours = new Map();
@@ -317,7 +365,7 @@ light.addEventListener('change', () => paint(apps.find((a) => a.id === chosen)))
 
 async function paint(app) {
   const page = chosen;
-  let [h, c] = app ? await colourOf(app.icon) : page === ABOUT ? BLUE : NEUTRAL;
+  let [h, c] = app ? await colourOf(app.icon) : page === ABOUT || page === PISCO ? BLUE : NEUTRAL;
   if (page !== chosen) return;
   const root = document.documentElement, now = parseFloat(getComputedStyle(root).getPropertyValue('--h'));
   h += Math.round((now - h) / 360) * 360; // the short way round the wheel
@@ -388,7 +436,7 @@ function render() {
     };
     return b;
   }));
-  $('plus').setAttribute('aria-current', chosen === null); $('gear').setAttribute('aria-current', chosen === ABOUT);
+  $('plus').setAttribute('aria-current', chosen === null); $('gear').setAttribute('aria-current', chosen === ABOUT); $('pal').setAttribute('aria-current', chosen === PISCO); $('stats').hidden = chosen !== PISCO; watch(); meter();
   edges();
   if (focused !== undefined) [...$('apps').children].find((b) => b.dataset.id === focused)?.focus({ preventScroll: true });
 }
@@ -469,6 +517,7 @@ $('cache').onclick = () => clearing('clear', { id: chosen, everything: false });
 $('cacheAll').onclick = () => clearing('clearAll');
 $('zoom').onchange = (e) => send('set', { id: chosen, key: 'zoom', value: +e.target.value });
 $('gear').onclick = () => choose(ABOUT);
+$('pal').onclick = () => choose(PISCO);
 $('bitwarden').onclick = () => send('bitwarden');
 $('extensionFile').onclick = () => send('extensionFile');
 $('repo').onclick = () => send('repo');
@@ -503,7 +552,166 @@ function versions(version, { state, version: latest, problem }) {
   $('version').textContent = `${t('Versão', 'Version')} ${version}.` + ({ checking: t(' A procurar…', ' Looking…'), current: t(' É a mais recente.', ' It is the latest.'), error: ' ' + problem }[state] ?? '');
 }
 
+/* Pisco's page. The program sends a measurement every two seconds while it is on show. */
+const PAL = '<svg viewBox="50 62 156 110" aria-hidden="true"><path d="M50 172V106a44 44 0 0 1 44-44h68a44 44 0 0 1 44 44v66z" fill="#ffc83d"/><g class="eyes" fill="#1b2452"><rect x="89" y="98" width="26" height="52" rx="11.7"/><rect x="141" y="98" width="26" height="52" rx="11.7"/></g></svg>';
+let stats = null, looking = null, sort = 'memory', watching = '';
+const past = new Map(), KEEP = 120; // four minutes of measurements for each app
+const num = (n, d = 0) => n.toLocaleString(pt ? 'pt-PT' : 'en', { minimumFractionDigits: d, maximumFractionDigits: d });
+const size = (b) => (b >= 2 ** 30 ? num(b / 2 ** 30, 1) + '\u00a0GB' : num(b / 2 ** 20, b < 10 * 2 ** 20 ? 1 : 0) + '\u00a0MB');
+const percent = (n) => num(n, n < 9.95 ? 1 : 0) + '%';
+const span = (s) => (s < 60 ? Math.floor(s) + ' s' : s < 3600 ? Math.floor(s / 60) + ' min' : s < 86400 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h`);
+const el = (tag, text = '', name = '') => { const e = document.createElement(tag); e.textContent = text; if (name) e.className = name; return e; };
+const facts = (dl, list) => dl.replaceChildren(...list.filter((f) => f[1] != null && f[1] !== '').map(([k, v]) => { const d = el('div'); d.append(el('dt', k), el('dd', v)); return d; }));
+const sum = (list, key) => list.reduce((n, x) => n + x[key], 0);
+const KINDS = { Browser: () => t('Coordena', 'Runs it all'), Gpu: () => t('Desenha', 'Draws'), Utility: () => t('Ajuda', 'Assists'), MyPWAs: () => 'MyPWAs', Renderer: () => t('Página', 'Page') };
+
+/** Tells the program to measure, or to stop, and whose insides to look at. */
+function watch() {
+  const on = chosen === PISCO, now = on + '|' + looking;
+  if (now === watching) return;
+  if (on && !watching.startsWith('true')) { past.clear(); stats = null; } // the gap since last time is not a line
+  watching = now; send('stats', { on, id: looking });
+}
+
+/** The line fills the width from half a minute on, then squeezes as time passes. */
+const wide = (values) => Math.max(15, values.length);
+function path(values, max, w, h) { return values.map((v, i) => `${i ? 'L' : 'M'}${(i + wide(values) - values.length) / (wide(values) - 1) * w} ${h - 1 - v / max * (h - 3)}`).join(''); }
+const svg = (tag, more) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in more) e.setAttribute(k, more[k]); return e; };
+
+/** A line over the last minutes. Pointing at it reads the value there. */
+function chart(name, say) {
+  const box = el('div', '', 'chart'), p = el('p'), title = el('span', name), out = el('output'), s = svg('svg', { viewBox: '0 0 200 64', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  const line = svg('path', { class: 'line' }), at = svg('path', { class: 'at' }); let values = [], pointed = null;
+  const read = () => {
+    const i = pointed === null ? values.length - 1 : Math.max(0, Math.min(values.length - 1, Math.round(pointed * (wide(values) - 1)) - wide(values) + values.length));
+    out.textContent = !values.length ? '' : say(values[i]) + (pointed === null ? '' : t(', há ', ', ') + span((values.length - 1 - i) * 2) + t('', ' ago'));
+    at.setAttribute('d', pointed === null ? '' : `M${(i + wide(values) - values.length) / (wide(values) - 1) * 200} 0V64`);
+  };
+  s.onpointermove = (e) => { const r = s.getBoundingClientRect(); pointed = (e.clientX - r.left) / r.width; read(); }; s.onpointerleave = () => { pointed = null; read(); };
+  s.append(at, line); p.append(title, out); box.append(p, s);
+  return { box, draw(list, least) { values = list; line.setAttribute('d', path(list, Math.max(least, ...list), 200, 64)); read(); } };
+}
+
+const rows = new Map(), planks = new Map(), crew = new Map();
+function row(id) {
+  if (rows.has(id)) return rows.get(id);
+  const tr = el('tr', '', 'row'), pick = el('button', '', 'pick'), name = el('span'), cells = [el('td'), el('td'), el('td'), el('td', '', 'since')], spark = svg('svg', { class: 'spark', viewBox: '0 0 56 22', 'aria-hidden': 'true' }), line = svg('path', { class: 'line' }), cpu = el('span');
+  if (id) { const i = el('img'); i.alt = ''; pick.append(i); } else pick.innerHTML = PAL;
+  spark.append(line); pick.append(name); cells[0].append(pick); cells[2].append(spark, cpu); tr.append(...cells);
+  pick.onclick = () => { looking = looking === id ? null : id; watch(); meter(); };
+  const inside = el('tr'), td = el('td', '', 'inside'), charts = el('div', '', 'charts'), dl = el('dl'), tools = el('div', '', 'tools');
+  const m = chart(t('Memória', 'Memory'), size), c = chart('CPU', percent);
+  td.colSpan = 4; charts.append(m.box, c.box); td.append(charts, dl, tools); inside.append(td);
+  const r = { tr, pick, name, cells, line, cpu, inside, dl, tools, m, c }; rows.set(id, r); return r;
+}
+/** Puts children in order, moving only those out of place, so that focus and pointer stay where they are. */
+function arrange(parent, wanted) {
+  for (const c of [...parent.children]) if (!wanted.includes(c)) c.remove();
+  wanted.forEach((c, i) => { if (parent.children[i] !== c) parent.insertBefore(c, parent.children[i] ?? null); });
+}
+
+function record() {
+  for (const id of ['', ...stats.apps.map((a) => a.id)]) {
+    const mine = stats.processes.filter((p) => p.owner === id), h = past.get(id) ?? past.set(id, { memory: [], cpu: [] }).get(id);
+    h.memory.push(sum(mine, 'memory')); h.cpu.push(Math.min(100, sum(mine, 'cpu')));
+    for (const k in h) if (h[k].length > KEEP) h[k].shift();
+  }
+}
+
+function meter() {
+  if (chosen !== PISCO || !stats) return;
+  const all = stats.apps.map((s) => {
+    const a = apps.find((x) => x.id === s.id), mine = stats.processes.filter((p) => p.owner === s.id), h = past.get(s.id);
+    return a && { ...a, ...s, mine, memory: sum(mine, 'memory'), cpu: h.cpu.at(-1), calm: h.cpu.slice(-5).reduce((x, y) => x + y, 0) / Math.min(5, h.cpu.length) };
+  }).filter(Boolean);
+  const own = { id: '', name: t('Pisco e o motor', 'Pisco and the engine'), on: stats.up, mine: stats.processes.filter((p) => !p.owner) };
+  own.memory = sum(own.mine, 'memory'); own.cpu = past.get('').cpu.at(-1);
+  const running = all.filter((a) => a.on != null).sort((a, b) => b.memory - a.memory), total = sum(stats.processes, 'memory'), carried = sum(running, 'memory'), heavy = running[0];
+  const used = (stats.ram - stats.free) / stats.ram;
+
+  $('carries').textContent = heavy ? t(`O Pisco equilibra ${size(carried)} de apps`, `Pisco is balancing ${size(carried)} of apps`) : t('O Pisco está de folga', 'Pisco has the day off');
+  $('floppies').textContent = heavy ? t(`Dava para encher ${num(Math.ceil(carried / 1474560))} disquetes.`, `Enough to fill ${num(Math.ceil(carried / 1474560))} floppy disks.`) : '';
+  const busy = running.find((a) => a.calm > 10 && a.state !== 'open'), idle = running.find((a) => a.canSleep && a.memory > 150 * 2 ** 20);
+  let say, nap = null;
+  if (!heavy) say = t('Nenhuma app ligada. Vou fechar os olhos um bocadinho.', 'No app is running. I will rest my eyes for a bit.');
+  else if (busy) { say = t(`${busy.name} está no tray e gasta ${percent(busy.calm)} do processador.`, `${busy.name} is in the tray and using ${percent(busy.calm)} of the processor.`); if (busy.canSleep) nap = busy; }
+  else if (used > .9) { say = t(`O computador tem ${percent(used * 100)} da memória ocupada. Aqui, a mais pesada é ${heavy.name}.`, `The computer has ${percent(used * 100)} of its memory in use. The heaviest here is ${heavy.name}.`); nap = idle; }
+  else if (idle) { say = t(`${idle.name} ocupa ${size(idle.memory)} no tray. Se dormir, poupa memória, mas só volta a notificar quando a abrires.`, `${idle.name} takes ${size(idle.memory)} in the tray. Asleep it saves memory, but will not notify until you open it.`); nap = idle; }
+  else say = t(`Tudo em equilíbrio. A mais pesada é ${heavy.name}, com ${size(heavy.memory)}.`, `All balanced. The heaviest is ${heavy.name}, with ${size(heavy.memory)}.`);
+  $('speech').firstChild.textContent = say;
+  $('nap').hidden = !nap; if (nap) { $('nap').textContent = t('Adormecer ', 'Put to sleep: ') + nap.name; $('nap').onclick = () => send('sleep', { id: nap.id }); }
+  $('pisco').className = !heavy ? 'off' : used > .9 || sum(stats.processes, 'cpu') > 50 ? 'hot' : '';
+
+  // The lightest on top. With many apps the planks get thinner instead of leaving the window.
+  const room = Math.max(12, Math.min(30, ($('stack').clientHeight || 400) / Math.max(1, running.length) - 2));
+  arrange($('planks'), [...running].reverse().map((a) => {
+    let p = planks.get(a.id);
+    if (!p) { p = el('button', '', 'plank'); p.append(el('i'), el('img')); p.lastChild.alt = ''; p.onclick = () => { looking = looking === a.id ? null : a.id; watch(); meter(); rows.get(a.id).tr.scrollIntoView({ block: 'nearest' }); }; planks.set(a.id, p); colourOf(a.icon).then(([h, c]) => { p.firstChild.style.background = `oklch(${light.matches ? .55 : .72} ${Math.max(c, .04)} ${h})`; }); }
+    p.lastChild.src = a.icon; p.firstChild.style.width = a.memory / heavy.memory * 100 + '%'; p.style.height = room + 'px'; p.lastChild.style.width = p.lastChild.style.height = Math.min(24, room - 2) + 'px';
+    p.title = `${a.name}: ${size(a.memory)}`; p.setAttribute('aria-label', p.title); p.setAttribute('aria-expanded', looking === a.id);
+    return p;
+  }));
+  $('planks').style.width = '100%';
+
+  const most = Math.max(5, ...[...past.values()].flatMap((h) => h.cpu));
+  const by = (a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : (b.on != null) - (a.on != null) || (b[sort] ?? 0) - (a[sort] ?? 0));
+  arrange($('loads').tBodies[0], [...all.sort(by), own].flatMap((a) => {
+    const r = row(a.id), off = a.on == null, open = looking === a.id;
+    r.tr.classList.toggle('off', off); r.name.textContent = a.name; r.pick.title = a.name; r.pick.setAttribute('aria-expanded', open);
+    if (a.id) r.pick.firstChild.src = a.icon;
+    r.cells[1].textContent = off ? '' : size(a.memory); r.cpu.textContent = off ? '' : percent(a.cpu); r.cells[3].textContent = off ? t('desligada', 'off') : span(a.on);
+    r.line.setAttribute('d', off ? '' : path(past.get(a.id).cpu.slice(-45), most, 56, 22));
+    if (open) inside(r, a);
+    return open ? [r.tr, r.inside] : [r.tr];
+  }));
+  for (const b of $('loads').querySelectorAll('[data-sort]')) b.dataset.sort === sort ? b.parentNode.setAttribute('aria-sort', sort === 'name' ? 'ascending' : 'descending') : b.parentNode.removeAttribute('aria-sort');
+
+  facts($('machine'), [
+    [t('Memória do MyPWAs', 'MyPWAs memory'), size(total)], [t('CPU do MyPWAs', 'MyPWAs CPU'), percent(Math.min(100, sum(stats.processes, 'cpu')))],
+    [t('Memória do computador', 'Computer memory'), t(`${percent(used * 100)} de ${size(stats.ram)}`, `${percent(used * 100)} of ${size(stats.ram)}`)], [t('Núcleos lógicos', 'Logical cores'), num(stats.cores)],
+    [t('Processos', 'Processes'), num(stats.processes.length)], ['Threads', num(sum(stats.processes, 'threads'))], ['Handles', num(sum(stats.processes, 'handles'))], [t('Tempo de CPU', 'CPU time'), span(sum(stats.processes, 'cpuSeconds'))],
+    [t('Disco das apps', 'Disk used by apps'), size(sum(all, 'disk'))], [t('Motor WebView2', 'WebView2 engine'), stats.engine],
+  ]);
+
+  arrange($('crew'), [...stats.processes].sort((a, b) => b.memory - a.memory).map((p) => {
+    let li = crew.get(p.pid); const owner = all.find((a) => a.id === p.owner);
+    if (!li) { li = el('li'); li.innerHTML = PAL; li.append(el('span'), el('small')); crew.set(p.pid, li); }
+    if (li.owner !== p.owner) { li.owner = p.owner; if (owner) colourOf(owner.icon).then(([h, c]) => { li.querySelector('path').style.fill = `oklch(.8 ${Math.max(c, .03)} ${h})`; }); }
+    li.querySelector('.eyes').style.transform = `scaleY(${Math.max(.12, Math.min(1.1, Math.sqrt(p.cpu / 6)))})`;
+    li.children[1].textContent = owner?.name ?? (KINDS[p.kind]?.() ?? p.kind); li.children[2].textContent = size(p.memory);
+    li.title = `${p.kind}, PID ${p.pid}\nCPU ${percent(p.cpu)}, ${span(p.cpuSeconds)}\n${p.threads} threads, ${p.handles} handles`;
+    return li;
+  }));
+  for (const pid of crew.keys()) if (!stats.processes.some((p) => p.pid === pid)) crew.delete(pid);
+
+  const since = new Date(stats.since), top = [...all].sort((a, b) => b.life.on - a.life.on)[0], life = all.map((a) => a.life);
+  $('sinceTitle').textContent = t('Desde ', 'Since ') + since.toLocaleDateString(pt ? 'pt-PT' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  facts($('ever'), [[t('Horas de apps ligadas', 'Time apps have run'), span(sum(life, 'on'))], [t('Mais tempo ligada', 'Ran the longest'), top?.life.on > 0 ? top.name : ''], [t('Arranques', 'Starts'), num(sum(life, 'opens'))], [t('Notificações', 'Notifications'), num(sum(life, 'notifications'))], [t('Músicas', 'Songs'), num(sum(life, 'songs'))], [t('Quedas', 'Crashes'), num(sum(life, 'crashes'))]]);
+}
+
+function inside(r, a) {
+  const h = past.get(a.id), off = a.on == null, m = stats.examined === a.id && stats.insides ? Object.fromEntries(stats.insides.map((x) => [x.name, x.value])) : {}, n = (v) => (v == null ? null : num(v));
+  r.inside.firstChild.firstChild.hidden = off;
+  if (!off) { r.m.draw(h.memory, 2 ** 20); r.c.draw(h.cpu, 5); }
+  facts(r.dl, [
+    [t('Estado', 'State'), a.id ? says(a) : null], [t('A tocar', 'Playing'), a.playing],
+    ['PID', a.mine.map((p) => p.pid).join(', ')], ['Threads', off ? null : n(sum(a.mine, 'threads'))], ['Handles', off ? null : n(sum(a.mine, 'handles'))], [t('Tempo de CPU', 'CPU time'), off ? null : span(sum(a.mine, 'cpuSeconds'))],
+    [t('Memória JavaScript', 'JavaScript memory'), m.JSHeapUsedSize == null ? null : size(m.JSHeapUsedSize)], [t('Elementos na página', 'Elements on the page'), n(m.Nodes)], [t('Ouvintes de eventos', 'Event listeners'), n(m.JSEventListeners)], [t('Molduras', 'Frames'), n(m.Frames)],
+    ...(a.life ? [[t('Em disco', 'On disk'), size(a.disk)], [t('Total ligada', 'Total running'), span(a.life.on)], [t('Total à vista', 'Total open'), span(a.life.seen)], [t('Arranques', 'Starts'), n(a.life.opens)], [t('Notificações', 'Notifications'), n(a.life.notifications)], [t('Músicas', 'Songs'), n(a.life.songs)], [t('Quedas', 'Crashes'), n(a.life.crashes)]] : []),
+  ]);
+  const does = !a.id ? [] : [[a.state === 'off' ? t('Abrir', 'Open') : t('Mostrar', 'Show'), 'open'], a.canSleep && [t('Adormecer', 'Put to sleep'), 'sleep'], !off && [t('Sair da app', 'Quit app'), 'quit']].filter(Boolean);
+  if (r.tools.dataset.has !== does.join()) { r.tools.dataset.has = does.join(); r.tools.replaceChildren(...does.map(([text, type]) => { const b = el('button', text); b.onclick = () => send(type, { id: a.id }); return b; })); }
+}
+for (const b of $('loads').querySelectorAll('[data-sort]')) b.onclick = () => { sort = b.dataset.sort; meter(); };
+addEventListener('pointermove', (e) => { // Pisco watches the pointer
+  if (chosen !== PISCO) return;
+  const r = $('pisco').getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, d = Math.hypot(x, y) || 1, far = Math.min(1, d / 160);
+  $('pisco').querySelector('.look').style.transform = `translate(${x / d * 15 * far}px, ${y / d * 11 * far}px)`;
+});
+new ResizeObserver(() => { $('stats').style.setProperty('--below', innerHeight - document.querySelector('main').clientHeight + 'px'); meter(); }).observe(document.querySelector('main'));
+
 chrome.webview.addEventListener('message', ({ data }) => {
+  if (data.stats) { stats = data.stats; record(); meter(); return; }
   const first = colours.size === 0 && apps.length === 0;
   if ('error' in data || data.added) { $('add').disabled = false; $('add').textContent = t('Adicionar', 'Add'); }
   if ('error' in data) { $('error').textContent = data.error; return; }
@@ -513,7 +721,7 @@ chrome.webview.addEventListener('message', ({ data }) => {
     if (pt !== (data.language === 'pt') || !$('gear').title) language(data.language === 'pt');
     for (const el of document.querySelectorAll('[data-setting]')) { const v = settings[el.dataset.setting]; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
   }
-  const gone = chosen !== null && chosen !== ABOUT && !data.apps.some((a) => a.id === chosen);
+  const gone = chosen !== null && chosen !== ABOUT && chosen !== PISCO && !data.apps.some((a) => a.id === chosen);
   apps = data.apps; extensions = data.extensions ?? [];
   if (data.update) versions(data.version, data.update);
   if (data.added) { $('url').value = ''; choose(data.added); }

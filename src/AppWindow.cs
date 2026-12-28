@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Web.WebView2.Core;
@@ -94,6 +95,42 @@ sealed partial class AppWindow : ChromeForm
     /// <summary>Opened, hidden, suspended, or the unread count changed.</summary>
     public event Action? Changed;
     public int Badge => badge;
+    /// <summary>When it started running, and whether music plays: a playing app is never put to sleep.</summary>
+    public DateTime Since { get; } = DateTime.UtcNow;
+    public Media? Playing => media is { Playing: true } ? media : null;
+    public bool CanSleep => !Visible && !suspended && everLoaded && pages.Count == 0 && Playing == null;
+    public void Sleep() { if (CanSleep) Suspend(); }
+    bool everLoaded;
+
+    /// <summary>The top frame of the app and of each window it opened.</summary>
+    public IEnumerable<uint> Frames()
+    {
+        if (web.CoreWebView2 is { } core) yield return core.FrameId;
+        foreach (var page in pages) if (page.Frame is { } id) yield return id;
+    }
+
+    /// <summary>What the page itself is made of. Null when it is asleep or does not answer.</summary>
+    public async Task<JsonElement?> Insides()
+    {
+        if (suspended || !everLoaded || web.CoreWebView2 is not { } core) return null;
+        try
+        {
+            var answer = Ask(core);
+            if (await Task.WhenAny(answer, Task.Delay(1000)) != answer) return null;
+            using var doc = JsonDocument.Parse(await answer);
+            return doc.RootElement.GetProperty("metrics").Clone();
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException or JsonException or KeyNotFoundException) { return null; }
+
+        static async Task<string> Ask(CoreWebView2 core)
+        {
+            await core.CallDevToolsProtocolMethodAsync("Performance.enable", "{}");
+            var metrics = await core.CallDevToolsProtocolMethodAsync("Performance.getMetrics", "{}");
+            await core.CallDevToolsProtocolMethodAsync("Performance.disable", "{}");
+            return metrics;
+        }
+    }
+
     public string State => Visible ? "open" : suspended ? "suspended" : "tray";
 
     public void StartHidden() => _ = web.Handle; // creates this window's handle too, without showing it
@@ -143,6 +180,7 @@ sealed partial class AppWindow : ChromeForm
             core.NewWindowRequested += OnNewWindow;
             core.SourceChanged += (_, _) => OnTitle(core.DocumentTitle);
             core.DocumentTitleChanged += (_, _) => OnTitle(core.DocumentTitle);
+            core.NavigationCompleted += (_, _) => everLoaded = true;
             core.NavigationCompleted += (_, e) => Log.Write($"[{app.Id}] página {(e.IsSuccess ? "carregada" : "falhou: " + e.WebErrorStatus)}");
             core.WindowCloseRequested += (_, _) => Close();
             core.ContentLoading += (_, _) => SetMedia(null); // another page, nothing playing yet
@@ -200,6 +238,7 @@ sealed partial class AppWindow : ChromeForm
     bool Notify(string title, string body, string tag, string url, Action? clicked)
     {
         if (muted || Store.Settings.Quiet || !app.Notifications) return false;
+        Lifetimes.Count(app.Id, l => l.Notifications++);
         Toasts.Show(app, title, body, tag, () => BeginInvoke(() =>
         {
             Reveal();
@@ -274,6 +313,7 @@ sealed partial class AppWindow : ChromeForm
     void OnProcessFailed(object? s, CoreWebView2ProcessFailedEventArgs e)
     {
         Log.Write($"[{app.Id}] processo falhou: {e.ProcessFailedKind}");
+        if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited) Lifetimes.Count(app.Id, l => l.Crashes++);
         var again = DateTime.UtcNow - lastReload > TimeSpan.FromSeconds(10); // no crash loops
         switch (e.ProcessFailedKind)
         {
@@ -319,6 +359,7 @@ sealed partial class AppWindow : ChromeForm
     {
         songTimer.Stop();
         if (media is not { Playing: true } m) return;
+        Lifetimes.Count(app.Id, l => l.Songs++);
         announced = m.Title + "\n" + m.Artist;
         if (!app.Songs || muted || Store.Settings.Quiet || ActiveForm == this) return;
         Toasts.Show(app, m.Title, m.Artist, "song", () => BeginInvoke(Reveal), silent: true);

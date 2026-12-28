@@ -9,6 +9,9 @@ sealed class Host : ApplicationContext
     readonly NotifyIcon tray;
     readonly Control ui = new();
     readonly System.Windows.Forms.Timer updates = new() { Interval = 20_000 };
+    readonly System.Windows.Forms.Timer clock = new() { Interval = 30_000 };
+    long clocked = Environment.TickCount64;
+    int ticks;
     ManagerForm? manager;
 
     public Icon OwnIcon { get; }
@@ -26,6 +29,9 @@ sealed class Host : ApplicationContext
         updates.Tick += (_, _) => { updates.Interval = 12 * 60 * 60 * 1000; if (Store.Settings.AutoUpdate) { _ = Updater.Check(true); _ = UpdateExtensions(); } };
         Store.SettingsChanged += () => Changed?.Invoke();
         updates.Enabled = !Store.Isolated;
+        Lifetimes.Load();
+        clock.Tick += (_, _) => Clock();
+        clock.Start();
 
         var menu = new ContextMenuStrip();
         menu.Opening += (_, e) => { FillMenu(menu); e.Cancel = false; };
@@ -56,6 +62,19 @@ sealed class Host : ApplicationContext
         try { await Extensions.AddFile(file); Changed?.Invoke(); } catch (Exception e) { Log.Write("extensões: " + e.Message); }
     }
 
+    /// <summary>Adds the time gone by to each app that is running.</summary>
+    public void Clock()
+    {
+        var passed = Environment.TickCount64 - clocked;
+        clocked += passed;
+        if (passed < 90_000) // more means the computer slept
+            foreach (var (id, w) in windows)
+                Lifetimes.Count(id, l => { l.On += passed / 1000.0; if (w.Visible) l.Seen += passed / 1000.0; });
+        if (++ticks % 10 == 0) Lifetimes.Save();
+    }
+
+    public AppWindow? Running(PwaConfig app) => windows.GetValueOrDefault(app.Id);
+
     void AutoStart() { foreach (var a in Store.Apps.Where(a => a.AutoStart)) Window(a).StartHidden(); }
 
     async Task AddAndOpen(Uri uri)
@@ -81,6 +100,7 @@ sealed class Host : ApplicationContext
         w.Changed += () => Changed?.Invoke();
         w.FormClosed += (_, _) => { windows.Remove(app.Id); Changed?.Invoke(); };
         windows[app.Id] = w;
+        Lifetimes.Count(app.Id, l => l.Opens++);
         Changed?.Invoke();
         return w;
     }
@@ -154,6 +174,7 @@ sealed class Host : ApplicationContext
         Store.Apps.Remove(app);
         if (windows.TryGetValue(app.Id, out var w)) w.Quit();
         Store.Save();
+        Lifetimes.Forget(app.Id);
         Shell.Unregister(app);
         Shell.SyncAutoStart();
         Changed?.Invoke();
@@ -170,6 +191,8 @@ sealed class Host : ApplicationContext
 
     void Exit()
     {
+        Clock();
+        Lifetimes.Save();
         foreach (var w in windows.Values.ToList()) w.Quit();
         tray.Visible = false;
         tray.Dispose();
