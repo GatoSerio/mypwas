@@ -76,7 +76,7 @@
   .tools button:hover, .link:hover { background: var(--stage); } .tools button:disabled { opacity: .6; cursor: default; }
   #uses { margin-top: 22px; } .set h2 { font: 600 20px/1.2 var(--name); margin: 18px 0 6px; } .hint { max-width: 560px; color: var(--soft); font-size: 14px; }
   .extension { display: flex; align-items: center; gap: 12px; max-width: 560px; padding-top: 8px; } .extension span { flex: 1; min-width: 0; } .extension small { color: var(--soft); }
-  #plan { max-width: 560px; margin-top: 12px; padding: 18px 20px; border-radius: 10px; background: var(--deep); } #plan h3 { font: 600 20px/1.25 var(--name); } #plan p { margin-top: 6px; color: var(--soft); overflow-wrap: anywhere; } #plan .actions { padding: 0; margin-top: 16px; position: static; background: none; } #plan .quiet:hover { background: var(--stage); } #undo { margin-left: -12px; } #fresh button { margin-left: -12px; }
+  #plan { max-width: 560px; margin-top: 12px; padding: 18px 20px; border-radius: 10px; background: var(--deep); } #plan h3 { font: 600 20px/1.25 var(--name); } #plan p { margin-top: 6px; color: var(--soft); overflow-wrap: anywhere; } #plan .actions { padding: 0; margin-top: 16px; position: static; background: none; } #plan .quiet:hover { background: var(--stage); } #undo { margin-left: -12px; } #fresh button, #tour button { margin-left: -12px; } #tour small { display: block; font-size: 14px; }
   .set .link:hover { background: var(--deep); }
   .notice { min-height: 1.45em; margin-top: 6px; color: var(--soft); }
 
@@ -246,6 +246,7 @@
       <button class="main" id="add">Adicionar</button>
     </form>
     <p class="error" id="error" role="alert"></p>
+    <p id="tour"><button class="link" id="tourAdd" data-en="Try it with the MyPWAs site">Experimenta com o site do MyPWAs</button><small data-en="It has a bread oven, music and help. The site counts visits; MyPWAs sends nothing.">Tem um forno de pão, música e ajuda. O site conta as visitas; o MyPWAs não envia nada.</small></p>
     <p id="fresh"><button class="link" id="restoreFirst" data-en="Have a backup? Restore it">Tens um backup? Restaura-o</button></p>
   </section>
 
@@ -318,6 +319,7 @@ const $ = (id) => document.getElementById(id);
 const send = (type, more) => chrome.webview.postMessage({ type, ...more });
 const NEUTRAL = [255, .03];
 const ABOUT = '?', PISCO = '%', BLUE = [268, .12];
+const TOUR = 'https://mypwas.gatoserio.com/'; // our own site, offered while it is not one of the apps
 let apps = [], chosen = null; // null is the "add" page, ABOUT the settings
 let pt = true;
 const t = (p, e) => (pt ? p : e);
@@ -392,7 +394,7 @@ const says = (a) => ({
 
 function render() {
   const app = apps.find((a) => a.id === chosen);
-  $('app').hidden = !app; $('settings').hidden = chosen !== ABOUT; $('new').hidden = chosen !== null; $('fresh').hidden = apps.length > 0;
+  $('app').hidden = !app; $('settings').hidden = chosen !== ABOUT; $('new').hidden = chosen !== null; $('fresh').hidden = apps.length > 0; $('tour').hidden = apps.some((a) => new URL(a.url).host === new URL(TOUR).host);
   if (app) {
     $('icon').src = app.icon;
     if (document.activeElement !== $('name')) $('name').value = app.name;
@@ -565,9 +567,13 @@ $('form').onsubmit = (e) => {
   e.preventDefault();
   const url = $('url').value.trim();
   if (!url) { $('error').textContent = t('Falta o endereço da app.', 'The app address is missing.'); $('url').focus(); return; }
-  $('error').textContent = ''; $('add').disabled = true; $('add').textContent = t('A adicionar', 'Adding');
-  send('add', { url });
+  add(url);
 };
+function add(url) {
+  $('error').textContent = ''; $('add').disabled = $('tourAdd').disabled = true; $('add').textContent = t('A adicionar', 'Adding');
+  send('add', { url });
+}
+$('tourAdd').onclick = () => add(TOUR);
 
 $('check').onclick = () => send('check');
 $('get').onclick = () => send('update');
@@ -741,7 +747,7 @@ new ResizeObserver(() => { $('stats').style.setProperty('--below', innerHeight -
 chrome.webview.addEventListener('message', ({ data }) => {
   if (data.stats) { stats = data.stats; record(); meter(); return; }
   const first = colours.size === 0 && apps.length === 0;
-  if ('error' in data || data.added) { $('add').disabled = false; $('add').textContent = t('Adicionar', 'Add'); }
+  if ('error' in data || data.added) { $('add').disabled = $('tourAdd').disabled = false; $('add').textContent = t('Adicionar', 'Add'); }
   if ('error' in data) { $('error').textContent = data.error; return; }
   if ('restore' in data) { offer(data.restore); if (data.restore) return; }
   if ('undo' in data) $('undo').hidden = false;
