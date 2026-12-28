@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace MyPWAs;
@@ -20,6 +21,7 @@ static partial class Manifest
             using var response = await Http.GetAsync(page);
             var address = response.RequestMessage!.RequestUri!;
             var html = await response.Content.ReadAsStringAsync();
+            if (html.Length > 500_000) html = html[..500_000];
             if (TitleTag().Match(html) is { Success: true } t) name = WebUtility.HtmlDecode(t.Groups[1].Value).Trim() is { Length: > 0 } s ? s : name;
             var links = LinkTag().Matches(html).Select(m => (Rel: Attr(m.Value, "rel"), Href: Attr(m.Value, "href"))).ToList();
             if (links.FirstOrDefault(l => l.Rel == "manifest").Href is { Length: > 0 } href)
@@ -30,7 +32,7 @@ static partial class Manifest
                     using var doc = JsonDocument.Parse(await Http.GetStringAsync(at));
                     var root = doc.RootElement;
                     name = Text(root, "short_name") ?? Text(root, "name") ?? name;
-                    if (Text(root, "start_url") is { } start && Uri.TryCreate(at, start, out var su) && su.Authority == page.Authority) url = su.AbsoluteUri;
+                    if (Text(root, "start_url") is { } start && Uri.TryCreate(at, start, out var su) && su.Scheme == page.Scheme && su.Authority == page.Authority) url = su.AbsoluteUri;
                     if (root.TryGetProperty("icons", out var list) && list.ValueKind == JsonValueKind.Array)
                         icons.AddRange(list.EnumerateArray()
                             .Where(i => Text(i, "src") != null)
@@ -38,24 +40,40 @@ static partial class Manifest
                             .ThenBy(i => Math.Abs(Size(i) - 256))
                             .Select(i => new Uri(at, Text(i, "src")!)));
                 }
-                catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException or UriFormatException) { Log.Write($"manifest {at}: {e.Message}"); }
+                catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException or UriFormatException) { Log.Write($"manifest {at.Host}: {e.Message}"); }
             }
             icons.AddRange(links.Where(l => l.Rel is "apple-touch-icon" or "icon" or "shortcut icon" && l.Href != "").OrderBy(l => l.Rel == "apple-touch-icon" ? 0 : 1).Select(l => new Uri(address, l.Href)));
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UriFormatException) { Log.Write($"{page}: {e.Message}"); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UriFormatException or InvalidOperationException or RegexMatchTimeoutException) { Log.Write($"{page.Host}: {e.Message}"); }
         icons.Add(new Uri(page, "/favicon.ico"));
 
-        foreach (var icon in icons.Where(i => i.Scheme is "http" or "https").Take(8))
+        foreach (var icon in icons.Where(i => i.Scheme == "https" || i.Scheme == page.Scheme).Take(8))
         {
             try
             {
-                using var ms = new MemoryStream(await Http.GetByteArrayAsync(icon));
-                using var image = Image.FromStream(ms);
-                return (name, url, new Bitmap(image));
+                var bytes = await Http.GetByteArrayAsync(icon);
+                if (!Picture(bytes)) continue;
+                using var ms = new MemoryStream(bytes);
+                using var image = Image.FromStream(ms, false, false); // its size, before unpacking it
+                if (image.Width > 4096 || image.Height > 4096) continue;
+                return (Named(), url, new Bitmap(image));
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or ArgumentException or System.Runtime.InteropServices.ExternalException) { } // svg, webp or missing: try the next
         }
-        return (name, url, null);
+        return (Named(), url, null);
+
+        string Named() => Clean(name) is { Length: > 0 } s ? s : page.Host;
+    }
+
+    /// <summary>The usual web formats only. Windows would also open older ones, long a source of holes.</summary>
+    static bool Picture(ReadOnlySpan<byte> b) =>
+        b.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) || b.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) || b.StartsWith("GIF8"u8) || b.StartsWith((ReadOnlySpan<byte>)[0, 0, 1, 0]);
+
+    /// <summary>A name goes to menus, shortcuts and notifications: one short line, with nothing invisible in it.</summary>
+    public static string Clean(string name)
+    {
+        var s = string.Concat(name.Where(c => char.GetUnicodeCategory(c) is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator))).Trim();
+        return s.Length > 60 ? s[..60].TrimEnd() : s;
     }
 
     static string? Text(JsonElement e, string key) =>
@@ -65,10 +83,10 @@ static partial class Manifest
 
     static string Attr(string tag, string name)
     {
-        var m = Regex.Match(tag, $@"\s{name}\s*=\s*(?:""([^""]*)""|'([^']*)'|([^\s>]+))", RegexOptions.IgnoreCase);
+        var m = Regex.Match(tag, $@"\s{name}\s*=\s*(?:""([^""]*)""|'([^']*)'|([^\s>]+))", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         return WebUtility.HtmlDecode(m.Groups[1].Value + m.Groups[2].Value + m.Groups[3].Value).Trim();
     }
 
-    [GeneratedRegex(@"<title[^>]*>([^<]*)</title>", RegexOptions.IgnoreCase)] private static partial Regex TitleTag();
-    [GeneratedRegex(@"<link\s[^>]*>", RegexOptions.IgnoreCase)] private static partial Regex LinkTag();
+    [GeneratedRegex(@"<title[^>]*>([^<]*)</title>", RegexOptions.IgnoreCase, 1000)] private static partial Regex TitleTag();
+    [GeneratedRegex(@"<link\s[^>]*>", RegexOptions.IgnoreCase, 1000)] private static partial Regex LinkTag();
 }

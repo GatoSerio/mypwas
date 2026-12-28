@@ -2,3 +2,6 @@ bin/
 obj/
 /app/
 /dist/
+# Never publish a private key
+*.pem
+*.key

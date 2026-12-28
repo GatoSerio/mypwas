@@ -17,7 +17,7 @@ class ChromeForm : Form
     readonly System.Windows.Forms.Timer watch = new() { Interval = 60 };
     int hot, pressed, near;
     long hideAt;
-    bool active = true;
+    bool active = true, kept;
     Color bar = Color.FromArgb(0x3D, 0x48, 0x55);
     string name = "", detail = "";
 
@@ -37,6 +37,9 @@ class ChromeForm : Form
     protected virtual string? ExtraGlyph => null;
     protected virtual void OnExtra() { }
     protected Point ExtraCorner { get { var r = ButtonBounds(Extra); return PointToScreen(new Point(r.Right, r.Bottom)); } }
+    /// <summary>Always shown, whatever the setting.</summary>
+    protected void KeepBar(bool keep) { if (keep == kept) return; kept = keep; PlaceBar(); ShowBar(2000); }
+    bool Fixed => kept || Store.Settings.BarAlways;
     protected void RefreshBar() => strip.Invalidate();
 
     int BarHeight => LogicalToDeviceUnits(38);
@@ -73,7 +76,7 @@ class ChromeForm : Form
 
     void PlaceBar()
     {
-        Padding = new Padding(0, Store.Settings.BarAlways ? BarHeight : 0, 0, 0);
+        Padding = new Padding(0, Fixed ? BarHeight : 0, 0, 0);
         strip.Bounds = BarBounds;
         strip.Invalidate();
     }
@@ -102,7 +105,7 @@ class ChromeForm : Form
     /// <summary>The page takes every mouse message, so where the mouse is has to be asked.</summary>
     void Watch()
     {
-        if (WindowState == FormWindowState.Minimized || Store.Settings.BarAlways && strip.Visible) return;
+        if (WindowState == FormWindowState.Minimized || Fixed && strip.Visible) return;
         var at = Cursor.Position;
         var ours = GetAncestor(WindowFromPoint(at), 2) == Handle;
         if (Store.Isolated && File.Exists(Path.Combine(Store.Dir, "cursor.txt"))) // tests, without taking the real mouse

@@ -5,7 +5,10 @@ using System.Text.Json;
 
 namespace MyPWAs;
 
-/// <summary>New versions are releases of the public repository, so no account is needed.</summary>
+/// <summary>
+/// New versions are releases of the public repository. GitHub only delivers them: each must be signed
+/// with a private key that is kept off GitHub, so whoever controls the repository cannot forge one.
+/// </summary>
 static class Updater
 {
     public const string Page = "https://github.com/GatoSerio/mypwas";
@@ -14,7 +17,7 @@ static class Updater
 
     static HttpClient CreateHttp()
     {
-        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5), MaxResponseContentBufferSize = 200_000_000 };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("MyPWAs");
         return http;
     }
@@ -37,8 +40,9 @@ static class Updater
         try
         {
             using var doc = JsonDocument.Parse(await Http.GetStringAsync(Api + "latest"));
-            Latest = doc.RootElement.GetProperty("tag_name").GetString()!.TrimStart('v');
-            Set(Version.Parse(Latest) > Version.Parse(Installer.Version) ? "available" : "current");
+            var latest = Version.Parse(doc.RootElement.GetProperty("tag_name").GetString()!.TrimStart('v'));
+            Latest = latest.ToString(3);
+            Set(latest > Version.Parse(Installer.Version) ? "available" : "current");
         }
         catch (Exception e)
         {
@@ -55,15 +59,15 @@ static class Updater
         try
         {
             CleanUp();
-            var files = Path.Combine(Temp, "files");
-            Directory.CreateDirectory(files);
             using var release = JsonDocument.Parse(await Http.GetStringAsync(Api + "tags/v" + Latest));
-            var asset = release.RootElement.GetProperty("assets").EnumerateArray().First(a => a.GetProperty("name").GetString() == Package);
-            var bytes = await Http.GetByteArrayAsync(asset.GetProperty("browser_download_url").GetString());
-            if ("sha256:" + Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() != asset.GetProperty("digest").GetString())
-                throw new UserException(L.T("O ficheiro da atualização chegou alterado e foi recusado.", "The update file arrived altered and was refused."));
-            await File.WriteAllBytesAsync(Path.Combine(Temp, Package), bytes);
-            await ZipFile.ExtractToDirectoryAsync(Path.Combine(Temp, Package), files);
+            string? Link(string name) => release.RootElement.GetProperty("assets").EnumerateArray().Where(a => a.GetProperty("name").GetString() == name).Select(a => a.GetProperty("browser_download_url").GetString()).FirstOrDefault();
+            var bytes = await Http.GetByteArrayAsync(Link(Package));
+            var signature = Link(Package + ".sig") is { } link ? await Http.GetStringAsync(link) : "";
+            if (!Signed(Latest, bytes, signature))
+                throw new UserException(L.T("Esta atualização não tem a assinatura do MyPWAs e foi recusada. Nada foi instalado.", "This update is not signed by MyPWAs and was refused. Nothing was installed."));
+            var files = Path.Combine(Temp, Guid.NewGuid().ToString("N")); // a new folder, so nothing can be waiting in it
+            Directory.CreateDirectory(files);
+            await ZipFile.ExtractToDirectoryAsync(new MemoryStream(bytes), files); // the bytes that were checked
             Process.Start(new ProcessStartInfo(Path.Combine(files, "MyPWAs.exe"), Store.Isolated ? ["--data", Store.Dir, "--install"] : ["--install"]) { WorkingDirectory = files });
         }
         catch (Exception e)
@@ -71,6 +75,19 @@ static class Updater
             Log.Write("atualizar: " + e.Message);
             Set("available", e is UserException ? e.Message : L.T("A atualização falhou. Tenta outra vez.", "The update failed. Try again."));
         }
+    }
+
+    /// <summary>The signature covers the version too, so an old release cannot be passed off as a new one.</summary>
+    static bool Signed(string version, byte[] package, string signature)
+    {
+        using var stream = typeof(Updater).Assembly.GetManifestResourceStream("signing-key.pub");
+        if (stream == null) return false;
+        using var reader = new StreamReader(stream);
+        using var key = ECDsa.Create();
+        key.ImportFromPem(reader.ReadToEnd());
+        var text = $"MyPWAs {version}\n{Convert.ToHexString(SHA256.HashData(package)).ToLowerInvariant()}";
+        try { return key.VerifyData(System.Text.Encoding.UTF8.GetBytes(text), Convert.FromBase64String(signature.Trim()), HashAlgorithmName.SHA256); }
+        catch (Exception e) when (e is FormatException or CryptographicException) { return false; }
     }
 
     public static void CleanUp()

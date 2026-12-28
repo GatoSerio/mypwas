@@ -131,6 +131,7 @@ sealed partial class AppWindow : ChromeForm
             var core = current.CoreWebView2;
             core.Settings.IsPasswordAutosaveEnabled = true;
             core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreHostObjectsAllowed = false;
             core.Profile.PreferredColorScheme = Browser.Scheme;
             current.ZoomFactor = app.Zoom / 100.0;
             await core.AddScriptToExecuteOnDocumentCreatedAsync(Bridge);
@@ -138,6 +139,7 @@ sealed partial class AppWindow : ChromeForm
             core.NotificationReceived += OnNotification;
             core.WebMessageReceived += OnMessage;
             core.NewWindowRequested += OnNewWindow;
+            core.SourceChanged += (_, _) => OnTitle(core.DocumentTitle);
             core.DocumentTitleChanged += (_, _) => OnTitle(core.DocumentTitle);
             core.NavigationCompleted += (_, e) => Log.Write($"[{app.Id}] página {(e.IsSuccess ? "carregada" : "falhou: " + e.WebErrorStatus)}");
             core.WindowCloseRequested += (_, _) => Close();
@@ -217,6 +219,11 @@ sealed partial class AppWindow : ChromeForm
 
     void OnTitle(string title)
     {
+        // On another site, such as a sign-in page, say which: the window has no address bar, and
+        // the page's own title could claim to be anything.
+        var elsewhere = Uri.TryCreate(web.CoreWebView2?.Source, UriKind.Absolute, out var at) && at.Scheme is "http" or "https" && !app.SameOrigin(at.AbsoluteUri);
+        KeepBar(elsewhere);
+        if (elsewhere) { Text = $"{app.Name} - {at!.IdnHost}"; SetHeading(app.Name, at.GetLeftPart(UriPartial.Scheme) + at.IdnHost); return; }
         Text = title == "" ? app.Name : title;
         SetHeading(app.Name, title.Contains(app.Name, StringComparison.OrdinalIgnoreCase) ? "" : TitleCount().Replace(title, "").Trim());
         if (!badgeFromPage) SetBadge(TitleCount().Match(title) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var n) ? n : 0);

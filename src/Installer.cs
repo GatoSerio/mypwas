@@ -15,6 +15,13 @@ static class Installer
     static string Exe => Path.Combine(Dir, "MyPWAs.exe");
     static string Key => @"Software\Microsoft\Windows\CurrentVersion\Uninstall\MyPWAs" + (Store.Isolated ? ".Test" : "");
     static string Here => Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+    /// <summary>What the program is made of. Anything else in the folder it was unpacked to is not ours to install.</summary>
+    static readonly string[] Files =
+    [
+        "MyPWAs.exe", "MyPWAs.dll", "MyPWAs.deps.json", "MyPWAs.runtimeconfig.json", "LICENSE.md",
+        "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "Microsoft.Windows.SDK.NET.dll", "WinRT.Runtime.dll",
+        "WebView2Loader.dll", @"runtimes\win-x64\native\WebView2Loader.dll",
+    ];
     static string[] DataArgs => Store.Isolated ? ["--data", Store.Dir] : [];
 
     public static bool IsInstalled => Here.Equals(Dir, StringComparison.OrdinalIgnoreCase);
@@ -29,7 +36,7 @@ static class Installer
         string fresh = Dir + ".new", old = Dir + ".old";
         Delete(fresh);
         Delete(old);
-        foreach (var file in Directory.EnumerateFiles(Here, "*", SearchOption.AllDirectories))
+        foreach (var file in Files.Where(f => File.Exists(Path.Combine(Here, f))).Select(f => Path.Combine(Here, f)))
         {
             var to = Path.Combine(fresh, Path.GetRelativePath(Here, file));
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
@@ -69,7 +76,7 @@ static class Installer
         Log.Write("desinstalado");
         mutex.ReleaseMutex();
         // A program cannot delete itself while it runs.
-        Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c ping -n 4 127.0.0.1 >nul & rmdir /s /q \"{Dir}\"") { WorkingDirectory = Path.GetTempPath(), CreateNoWindow = true });
+        Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c \"\"{Path.Combine(Environment.SystemDirectory, "ping.exe")}\" -n 4 127.0.0.1 >nul & rmdir /s /q \"{Dir}\"\"") { WorkingDirectory = Environment.SystemDirectory, CreateNoWindow = true });
     }
 
     static Mutex StopRunning()

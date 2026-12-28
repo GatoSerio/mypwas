@@ -28,7 +28,7 @@ static class Extensions
 
     static HttpClient CreateHttp()
     {
-        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5), MaxResponseContentBufferSize = 200_000_000 };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("MyPWAs");
         return http;
     }

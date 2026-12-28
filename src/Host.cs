@@ -139,7 +139,7 @@ sealed class Host : ApplicationContext
 
     public void Rename(PwaConfig app, string name)
     {
-        name = name.Trim();
+        name = Manifest.Clean(name);
         if (name == "" || name == app.Name) return;
         Shell.Unregister(app); // the shortcut carries the name
         app.Name = name;
@@ -186,9 +186,10 @@ sealed class Host : ApplicationContext
                 using var pipe = new NamedPipeServerStream("MyPWAs-" + Store.InstanceKey, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync();
                 using var r = new StreamReader(pipe);
-                if (await r.ReadLineAsync() is { } line) ui.BeginInvoke(() => Run(line));
+                using var limit = new CancellationTokenSource(5000); // whoever connects must speak
+                if (await r.ReadLineAsync(limit.Token) is { } line) ui.BeginInvoke(() => Run(line));
             }
-            catch (IOException e) { Log.Write("pipe: " + e.Message); await Task.Delay(500); }
+            catch (Exception e) when (e is IOException or OperationCanceledException) { Log.Write("pipe: " + e.Message); await Task.Delay(500); }
         }
     }
 }

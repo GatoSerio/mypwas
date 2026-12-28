@@ -28,6 +28,7 @@ You need Windows 11 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.c
 
 ```powershell
 Invoke-WebRequest https://github.com/GatoSerio/mypwas/releases/latest/download/MyPWAs.zip -OutFile "$env:TEMP\MyPWAs.zip"
+Remove-Item "$env:TEMP\MyPWAs-files" -Recurse -Force -ErrorAction Ignore
 Expand-Archive "$env:TEMP\MyPWAs.zip" "$env:TEMP\MyPWAs-files" -Force
 & "$env:TEMP\MyPWAs-files\MyPWAs.exe" --install
 ```
@@ -55,6 +56,16 @@ For extensions, install them in Settings and turn them on in each app that shoul
 
 There is no account, telemetry or server of ours. Your apps, sign-ins and settings stay on your computer. MyPWAs itself contacts GitHub for updates, including Bitwarden's if you install it, and the sites you add.
 
+## 🛡️ Security
+
+- **Signed updates.** From 0.3.1, the app installs an update only if it is signed with a private key that is not kept on GitHub. Taking over the repository is not enough to send you a bad update. The signature covers the version, so an old release cannot be passed off as a new one.
+- **You decide.** Nothing installs until you press **Update**.
+- **Isolated apps.** Each app has its own browser profile. Pages can only ask MyPWAs for a badge, a notification or a bar colour.
+- **No disguises.** When a window leaves its app's site, the title bar stays visible and shows the address.
+- **What this cannot cover.** Your first download relies on GitHub, whoever holds the signing key can sign an update, and malware already running as you can change any program you installed.
+
+Found a problem? Report it privately from the repository's **Security** tab, if it is offered there, or open an issue without the details.
+
 ## 🛠️ Build it
 
 Written in C# with .NET 10, WinForms and WebView2. With the .NET 10 SDK:
@@ -75,7 +86,7 @@ app\MyPWAs.exe --data C:\temp\mypwas-test
 | `Extensions.cs`, `ExtensionPopup.cs` | Extensions |
 | `Installer.cs`, `Updater.cs`, `Shell.cs` | Installing, updating and Windows integration |
 
-To publish a version, from a clean `main`: `.\release.ps1 0.4.0 -Notes "What changed"`
+The first time, `.\new-signing-key.ps1` creates the key that signs releases. To publish a version, from a clean `main`: `.\release.ps1 0.4.0 -Notes "What changed"`
 
 ## 📄 Licence
 

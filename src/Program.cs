@@ -1,4 +1,8 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
+
+// Windows' own libraries come from Windows, never from a file left beside the program.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace MyPWAs;
 

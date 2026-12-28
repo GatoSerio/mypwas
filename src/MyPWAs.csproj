@@ -14,12 +14,15 @@
     <NoWarn>$(NoWarn);WFO5001</NoWarn>
     <Version>0.3.0</Version>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
+    <!-- Pins every package to the contents first restored. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <EmbeddedResource Include="assets\app.ico" LogicalName="app.ico" />
     <EmbeddedResource Include="assets\icon.svg" LogicalName="icon.svg" />
+    <EmbeddedResource Include="signing-key.pub" LogicalName="signing-key.pub" Condition="Exists('signing-key.pub')" />
     <EmbeddedResource Include="bridge.js" LogicalName="bridge.js" />
     <EmbeddedResource Include="manager.html" LogicalName="manager.html" />
   </ItemGroup>
