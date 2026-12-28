@@ -55,7 +55,7 @@ sealed partial class AppWindow : ChromeForm
     }
 
     /// <summary>The extensions this app uses that have a window to open.</summary>
-    List<ExtensionInfo> Popups => Store.Extensions.Where(e => e.Popup != "" && app.Extensions.Contains(e.Key)).ToList();
+    List<ExtensionInfo> Popups => Store.Extensions.Where(e => e.Popup != "" && app.Uses.Contains(e.Key)).ToList();
     protected override string? ExtraGlyph => Popups.Count > 0 ? "\uEA86" : null;
 
     protected override void OnExtra()
@@ -68,7 +68,7 @@ sealed partial class AppWindow : ChromeForm
         menu.Show(ExtraCorner, ToolStripDropDownDirection.BelowLeft);
     }
 
-    void OpenPopup(ExtensionInfo e) { if (e.BrowserId != "") new ExtensionPopup(this, app, e, ExtraCorner).Show(this); }
+    void OpenPopup(ExtensionInfo e) { if (e.BrowserId != "" && web.CoreWebView2 is { } core) new ExtensionPopup(this, app, e, ExtraCorner, core).Show(this); }
 
     /// <summary>After the choice of extensions changes.</summary>
     public async Task SyncExtensions(ExtensionInfo? removed = null)
@@ -164,7 +164,7 @@ sealed partial class AppWindow : ChromeForm
             var env = await Browser.Get();
             if (IsDisposed || current.IsDisposed) return;
             var options = env.CreateCoreWebView2ControllerOptions();
-            options.ProfileName = app.Id;
+            options.ProfileName = app.Profile;
             _ = current.Handle;
             await current.EnsureCoreWebView2Async(env, options);
             var core = current.CoreWebView2;
@@ -305,6 +305,7 @@ sealed partial class AppWindow : ChromeForm
         var elsewhere = Uri.TryCreate(web.CoreWebView2?.Source, UriKind.Absolute, out var at) && at.Scheme is "http" or "https" && !app.SameOrigin(at.AbsoluteUri);
         KeepBar(elsewhere);
         if (elsewhere) { Text = $"{app.Name} - {at!.IdnHost}"; SetHeading(app.Name, at.GetLeftPart(UriPartial.Scheme) + at.IdnHost); return; }
+        if (title.Contains(ExtensionPopup.Mark)) return; // ours, gone in a moment
         Text = title == "" ? app.Name : title;
         SetHeading(app.Name, title.Contains(app.Name, StringComparison.OrdinalIgnoreCase) ? "" : TitleCount().Replace(title, "").Trim());
         if (!badgeFromPage) SetBadge(TitleCount().Match(title) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var n) ? n : 0);

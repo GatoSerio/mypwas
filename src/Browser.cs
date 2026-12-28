@@ -1,8 +1,9 @@
+using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 
 namespace MyPWAs;
 
-/// <summary>The browser engine shared by every window; each gets its own profile.</summary>
+/// <summary>The browser engine shared by every window; each app has its own profile or lives in the shared one.</summary>
 static class Browser
 {
     static Task<CoreWebView2Environment>? environment;
@@ -30,13 +31,22 @@ static class Browser
     {
         var env = await Get();
         var options = env.CreateCoreWebView2ControllerOptions();
-        options.ProfileName = app.Id;
+        options.ProfileName = app.Profile;
         var controller = await env.CreateCoreWebView2ControllerAsync(window, options);
         try
         {
             controller.IsVisible = false;
             var profile = controller.CoreWebView2.Profile;
-            if (everything)
+            if (app.Shared)
+            {
+                if (everything) await Forget(controller.CoreWebView2, app);
+                else
+                {
+                    await profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache); // only files that are fetched again
+                    await ClearSite(controller.CoreWebView2, app, "cache_storage,service_workers");
+                }
+            }
+            else if (everything)
             {
                 // Clearing leaves extensions' own data, such as a signed-in vault. Removing them takes it.
                 foreach (var e in Store.Extensions) await Extensions.Unload(e, profile);
@@ -47,6 +57,24 @@ static class Browser
             Log.Write($"[{app.Id}] {(everything ? "dados apagados" : "cache limpa")}");
         }
         finally { controller.Close(); }
+    }
+
+    static Task ClearSite(CoreWebView2 core, PwaConfig app, string what) => core.CallDevToolsProtocolMethodAsync("Storage.clearDataForOrigin",
+        JsonSerializer.Serialize(new { origin = new Uri(app.Url).GetLeftPart(UriPartial.Authority), storageTypes = what }));
+
+    /// <summary>In the shared profile only what the app's own site keeps goes. The other apps, and the extensions, stay as they are.</summary>
+    static async Task Forget(CoreWebView2 core, PwaConfig app)
+    {
+        await ClearSite(core, app, "local_storage,indexeddb,websql,file_systems,cache_storage,service_workers,shared_storage,storage_buckets");
+        var others = Store.Apps.Where(a => a.Shared && a != app).Select(a => new Uri(a.Url).Host).ToList();
+        foreach (var c in await core.CookieManager.GetCookiesAsync(app.Url))
+        {
+            // One for a whole domain may be what keeps a sister app signed in.
+            var domain = c.Domain.TrimStart('.');
+            if (c.Domain.StartsWith('.') && others.Any(h => h != new Uri(app.Url).Host && (h == domain || h.EndsWith("." + domain)))) continue;
+            core.CookieManager.DeleteCookie(c);
+        }
+        await core.CookieManager.GetCookiesAsync(app.Url); // the deletions are done by the time this answers
     }
 
     /// <summary>After a failure, the next window starts the engine again.</summary>

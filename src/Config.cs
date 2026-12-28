@@ -26,11 +26,17 @@ sealed class PwaConfig
     public bool OnTop { get; set; }
     /// <summary>Per cent.</summary>
     public int Zoom { get; set; } = 100;
-    /// <summary>Keys of the extensions it uses.</summary>
+    /// <summary>Lives in the profile that several apps share, with one set of extensions, instead of its own.</summary>
+    public bool Shared { get; set; }
+    /// <summary>Keys of the extensions it uses in its own profile.</summary>
     public List<string> Extensions { get; set; } = [];
     public int[]? Bounds { get; set; }
     public bool Maximized { get; set; }
 
+    /// <summary>The browser profile. Ids have no underscore, so none can be the shared one.</summary>
+    [JsonIgnore] public string Profile => Shared ? "_common" : Id;
+    /// <summary>Keys of the extensions it uses now, wherever it lives.</summary>
+    [JsonIgnore] public List<string> Uses => Shared ? Store.Settings.SharedExtensions : Extensions;
     [JsonIgnore] public string IconPath => Path.Combine(Store.Dir, "icons", Id + ".ico");
     [JsonIgnore] public string Aumid => (Store.Isolated ? "MyPWAs.Test." : "MyPWAs.App.") + Id;
 
@@ -50,6 +56,8 @@ sealed class Settings
     /// <summary>Do not disturb: no app notifies.</summary>
     public bool Quiet { get; set; }
     public bool AutoUpdate { get; set; } = true;
+    /// <summary>Keys of the extensions on in the shared profile.</summary>
+    public List<string> SharedExtensions { get; set; } = [];
 }
 
 /// <summary>The interface's two languages, side by side where they are used.</summary>

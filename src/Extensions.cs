@@ -109,23 +109,30 @@ static class Extensions
     public static void Remove(ExtensionInfo e)
     {
         Store.Extensions.Remove(e);
-        foreach (var app in Store.Apps) app.Extensions.Remove(e.Key);
         Store.SaveExtensions();
         Store.Save();
         try { if (Directory.Exists(Folder(e))) Directory.Delete(Folder(e), true); }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { Log.Write("extensões: " + x.Message); }
     }
 
+    static readonly SemaphoreSlim Gate = new(1); // apps that share a profile may start together
+
     /// <summary>Makes a profile's extensions match what its app chose. Turned off, one keeps its data.</summary>
     public static async Task Sync(PwaConfig app, CoreWebView2Profile profile)
     {
         if (Store.Extensions.Count == 0) return;
+        await Gate.WaitAsync();
+        try { await Match(app, profile); } finally { Gate.Release(); }
+    }
+
+    static async Task Match(PwaConfig app, CoreWebView2Profile profile)
+    {
         var loaded = await profile.GetBrowserExtensionsAsync();
         foreach (var e in Store.Extensions.ToList())
         {
             try
             {
-                var wanted = app.Extensions.Contains(e.Key);
+                var wanted = app.Uses.Contains(e.Key);
                 var there = loaded.FirstOrDefault(x => x.Id == e.BrowserId);
                 if (there != null) { if (there.IsEnabled != wanted) await there.EnableAsync(wanted); }
                 else if (wanted)

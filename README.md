@@ -20,7 +20,7 @@ We wanted more options for each app, and one place to control them all. So we bu
 | 📊 **Pisco's page** | Press the yellow face to see the memory, processor, disk and running time of each app, live. Pisco balances them on his head and tells you which one could sleep. |
 | 🚀 **Starts with Windows** | Only the apps you pick. |
 | 🪟 **Its own window** | A title bar in the app's colour that hides until the mouse reaches the top. Zoom and always on top, too. |
-| 🔒 **Separate sign-ins** | Each app has its own profile. Clear its cache, or delete all its data, without touching the others. |
+| 🔒 **Separate sign-ins** | Each app has its own profile, or joins a shared space with one set of sign-ins and extensions. Clear its cache, or delete all its data, without touching the others. |
 | 💾 **Backup** | Save your apps, order, icons, options and settings to a file, and restore them here or on another computer. Sign-ins stay out: Windows locks them to each computer. |
 | 🧩 **Extensions** | Install Bitwarden in one click, or other Chrome and Edge extensions from a file, and turn them on app by app. |
 | 🌍 **Portuguese and English** | With light and dark themes. Choose in the installer, or later in Settings. |
@@ -60,7 +60,7 @@ There is no portable version: Windows ties saved sign-ins to your user on your c
 2. Pick what happens when you close it, and the other options.
 3. Bring the mouse to the top of an app's window to move or close it.
 
-For extensions, install them in Settings and turn them on in each app that should use them. They open from the puzzle piece in the title bar. An extension can read everything the app shows, so install only ones you trust.
+For extensions, install them in Settings and turn them on in each app that should use them. To sign in to Bitwarden once for several apps, choose **Shared space** on the page of each. They open from the puzzle piece in the title bar. An extension can read everything the app shows, so install only ones you trust.
 
 ## ⚠️ Known limits
 
@@ -76,7 +76,7 @@ There is no account, telemetry or server of ours. Your apps, sign-ins, settings 
 
 - **Signed updates.** From 0.3.1, the app installs an update only if it is signed with a private key that is not kept on GitHub. Taking over the repository is not enough to send you a bad update. The signature covers the version, so an old release cannot be passed off as a new one.
 - **You decide.** Nothing installs until you press **Update**.
-- **Isolated apps.** Each app has its own browser profile. Pages can only ask MyPWAs for a badge, a notification, a bar colour, music buttons or the size of a mini player.
+- **Isolated apps.** Each app has its own browser profile unless you move it to the shared space, which works like one browser: sites there stay apart from each other, and its extensions reach every app in it. Pages can only ask MyPWAs for a badge, a notification, a bar colour, music buttons or the size of a mini player.
 - **No disguises.** When a window leaves its app's site, the title bar stays visible and shows the address.
 - **What this cannot cover.** Your first download relies on GitHub, whoever holds the signing key can sign an update, and malware already running as you can change any program you installed.
 

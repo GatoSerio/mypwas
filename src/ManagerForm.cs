@@ -103,6 +103,7 @@ sealed class ManagerForm : ChromeForm
                 case "sleep": host.Running(app)?.Sleep(); break;
                 case "remove": host.Remove(app); break;
                 case "extension": await host.UseExtension(app, m.GetProperty("key").GetString()!, m.GetProperty("value").GetBoolean()); break;
+                case "share": host.Move(app, m.GetProperty("value").GetBoolean()); break;
                 case "clear": await Clear([app], m.GetProperty("everything").GetBoolean()); break;
                 case "rename": host.Rename(app, m.GetProperty("name").GetString()!); break;
                 case "set":
@@ -278,7 +279,7 @@ sealed class ManagerForm : ChromeForm
             foreach (var a in apps) foreach (var f in host.Running(a)?.Frames() ?? []) frames[f] = a.Id;
             if (meter.Stale) { await meter.Read(frames); await Task.Delay(500); }
             var readings = await meter.Read(frames);
-            var disk = await meter.Disk([.. apps.Select(a => a.Id)]);
+            var disk = await meter.Disk([.. apps.Select(a => a.Profile).Distinct()]);
             var insides = apps.Find(a => a.Id == examined) is { } one && host.Running(one) is { } w ? await w.Insides() : null;
             var pc = new Microsoft.VisualBasic.Devices.ComputerInfo();
             Send(new
@@ -293,11 +294,12 @@ sealed class ManagerForm : ChromeForm
                     engine = core.Environment.BrowserVersionString,
                     processes = readings,
                     examined,
+                    common = apps.Find(a => a.Shared) is { } shared ? disk[shared.Profile] : 0,
                     insides,
                     apps = apps.Select(a =>
                     {
                         var r = host.Running(a);
-                        return new { a.Id, on = r == null ? (double?)null : (DateTime.UtcNow - r.Since).TotalSeconds, canSleep = r?.CanSleep ?? false, playing = r?.Playing?.Title, disk = disk[a.Id], life = Lifetimes.Of(a.Id) };
+                        return new { a.Id, on = r == null ? (double?)null : (DateTime.UtcNow - r.Since).TotalSeconds, canSleep = r?.CanSleep ?? false, playing = r?.Playing?.Title, disk = a.Shared ? (long?)null : disk[a.Profile], life = Lifetimes.Of(a.Id) };
                     }),
                 },
             });
@@ -319,7 +321,7 @@ sealed class ManagerForm : ChromeForm
         apps = Store.Apps.Select(a =>
         {
             var (state, badge) = host.StateOf(a);
-            return new { a.Id, a.Name, a.Url, a.OnClose, a.AutoStart, a.Notifications, a.Songs, a.OnTop, a.Zoom, a.Extensions, state, badge, icon = Picture(a) };
+            return new { a.Id, a.Name, a.Url, a.OnClose, a.AutoStart, a.Notifications, a.Songs, a.OnTop, a.Zoom, a.Shared, extensions = a.Uses, state, badge, icon = Picture(a) };
         }),
     });
 

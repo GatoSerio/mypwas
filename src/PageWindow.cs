@@ -58,7 +58,7 @@ sealed class PageWindow : ChromeForm
     {
         var env = await Browser.Get();
         var options = env.CreateCoreWebView2ControllerOptions();
-        options.ProfileName = app.Id;
+        options.ProfileName = app.Profile;
         await web.EnsureCoreWebView2Async(env, options);
         var core = web.CoreWebView2;
         core.Settings.IsStatusBarEnabled = false;

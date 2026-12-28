@@ -122,6 +122,7 @@ sealed class Host : ApplicationContext
     /// <summary>Brings back a backup: only the apps missing here, or everything as it was.</summary>
     public int Restore(Backup.Plan plan, bool replace)
     {
+        if (replace || !Store.Apps.Any(a => a.Shared)) Share(plan.Shared);
         if (replace) foreach (var gone in plan.Gone) Remove(gone); // their sign-ins stay on disk
         var count = 0;
         foreach (var (app, icon, here) in plan.Apps)
@@ -131,6 +132,7 @@ sealed class Host : ApplicationContext
                 if (!replace) continue;
                 Rename(here, app.Name);
                 (here.Url, here.OnClose, here.AutoStart, here.Notifications, here.Songs, here.OnTop, here.Zoom) = (app.Url, app.OnClose, app.AutoStart, app.Notifications, app.Songs, app.OnTop, app.Zoom);
+                Move(here, app.Shared);
                 if (!here.Extensions.ToHashSet().SetEquals(app.Extensions))
                 {
                     here.Extensions = app.Extensions;
@@ -168,18 +170,46 @@ sealed class Host : ApplicationContext
 
     public async Task UseExtension(PwaConfig app, string key, bool use)
     {
-        app.Extensions.Remove(key);
-        if (use && Store.Extensions.Any(e => e.Key == key)) app.Extensions.Add(key);
+        var keys = app.Uses.Where(k => k != key).ToList();
+        if (use && Store.Extensions.Any(e => e.Key == key)) keys.Add(key);
+        if (app.Shared) { Share(keys); Changed?.Invoke(); return; }
+        app.Extensions = keys;
         Store.Save();
         Changed?.Invoke();
         if (windows.TryGetValue(app.Id, out var w)) await w.SyncExtensions();
     }
 
+    /// <summary>Chooses the extensions of the shared profile, for every app in it.</summary>
+    void Share(List<string> keys)
+    {
+        if (Store.Settings.SharedExtensions.ToHashSet().SetEquals(keys)) return;
+        Store.Change(s => s.SharedExtensions = keys);
+        foreach (var app in Store.Apps.Where(a => a.Shared)) if (windows.TryGetValue(app.Id, out var w)) _ = w.SyncExtensions();
+    }
+
+    /// <summary>Takes an app to the shared profile or back to its own. What it kept in the other stays there.</summary>
+    public void Move(PwaConfig app, bool shared)
+    {
+        if (app.Shared == shared) return;
+        // The first one in brings its extensions, which is most of the reason to go.
+        if (shared && Store.Settings.SharedExtensions.Count == 0 && !Store.Apps.Any(a => a.Shared)) Store.Change(s => s.SharedExtensions = [.. app.Extensions]);
+        windows.TryGetValue(app.Id, out var open);
+        var visible = open?.Visible ?? false;
+        open?.Quit(); // a window cannot change profile
+        app.Shared = shared;
+        Store.Save();
+        if (visible) { Open(app); if (manager is { IsDisposed: false, Visible: true }) manager.Activate(); }
+        else if (open != null) Window(app).StartHidden();
+        Changed?.Invoke();
+    }
+
     public async Task RemoveExtension(ExtensionInfo e)
     {
-        foreach (var app in Store.Apps.Where(a => a.Extensions.Contains(e.Key)).ToList())
+        var users = Store.Apps.Where(a => a.Uses.Contains(e.Key)).ToList();
+        foreach (var app in Store.Apps) app.Extensions.Remove(e.Key); // before the windows look, or they would load it again
+        if (Store.Settings.SharedExtensions.Contains(e.Key)) Store.Change(s => s.SharedExtensions.Remove(e.Key));
+        foreach (var app in users)
         {
-            app.Extensions.Remove(e.Key);
             if (windows.TryGetValue(app.Id, out var w)) await w.SyncExtensions(e);
         }
         Extensions.Remove(e);

@@ -74,7 +74,7 @@
   .tools { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px -12px 0; }
   .tools button, .link { padding: 8px 12px; border-radius: 8px; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
   .tools button:hover, .link:hover { background: var(--stage); } .tools button:disabled { opacity: .6; cursor: default; }
-  #uses { margin-top: 22px; } .set h2 { font: 600 20px/1.2 var(--name); margin: 18px 0 6px; } .hint { max-width: 560px; color: var(--soft); font-size: 14px; }
+  #uses, #space { margin-top: 22px; } .set h2 { font: 600 20px/1.2 var(--name); margin: 18px 0 6px; } .hint { max-width: 560px; color: var(--soft); font-size: 14px; }
   .extension { display: flex; align-items: center; gap: 12px; max-width: 560px; padding-top: 8px; } .extension span { flex: 1; min-width: 0; } .extension small { color: var(--soft); }
   #plan { max-width: 560px; margin-top: 12px; padding: 18px 20px; border-radius: 10px; background: var(--deep); } #plan h3 { font: 600 20px/1.25 var(--name); } #plan p { margin-top: 6px; color: var(--soft); overflow-wrap: anywhere; } #plan .actions { padding: 0; margin-top: 16px; position: static; background: none; } #plan .quiet:hover { background: var(--stage); } #undo { margin-left: -12px; } #fresh button, #tour button { margin-left: -12px; } #tour small { display: block; font-size: 14px; }
   .set .link:hover { background: var(--deep); }
@@ -229,7 +229,12 @@
         <label class="switch"><span data-en="Always on top">Sempre à frente</span> <input type="checkbox" role="switch" id="onTop"></label>
         <label class="switch"><span data-en="Zoom">Zoom</span> <select id="zoom"><option value="75">75%<option value="90">90%<option value="100">100%<option value="110">110%<option value="125">125%<option value="150">150%<option value="175">175%</select></label>
       </div>
-      <div id="uses" hidden><h2 data-en="Extensions">Extensões</h2><div id="useList"></div></div>
+      <fieldset id="space">
+        <legend data-en="Sign-ins and extensions">Logins e extensões</legend>
+        <label class="choice"><input type="radio" name="space" value="own"><span data-en="Just this app's">Só desta app</span><small data-en="Apart from the others. Allows two accounts on the same site.">Separados das outras. Permite duas contas no mesmo site.</small></label>
+        <label class="choice"><input type="radio" name="space" value="shared"><span data-en="Shared space">Espaço comum</span><small data-en="One Bitwarden for every app in it. Each site still sees only its own sign-in.">Um só Bitwarden para todas as que lá estão. Cada site continua a ver só o seu login.</small></label>
+      </fieldset>
+      <div id="uses" hidden><h2 id="usesTitle"></h2><p class="hint" id="usesHint"></p><div id="useList"></div></div>
       <div class="tools">
         <button id="cache" data-en="Clear cache">Limpar cache</button>
         <button id="wipe" data-en="Delete all data">Apagar todos os dados</button>
@@ -275,8 +280,8 @@
       <details name="help"><summary data-en="Where does an app go when I close it?">Para onde vai a app quando a fecho?</summary><p data-en="To the tray, next to the clock. Windows may hide the icon behind the ^ arrow; drag it out to keep it in sight. To end the app, right-click its icon and choose Quit.">Para o tray, ao lado do relógio. O Windows pode esconder o ícone na seta ^; arrasta-o para fora para o teres à vista. Para terminar a app, clica com o botão direito no ícone e escolhe Sair.</p></details>
       <details name="help"><summary data-en="Why do some notifications not arrive?">Porque não chegam algumas notificações?</summary><p data-en="They arrive while the app is open or awake in the tray. Apps that rely on Web Push cannot notify here, because Windows does not offer it to programs like this one. For those, keep the browser's version too.">Chegam com a app aberta ou acordada no tray. As apps que dependem de Web Push não conseguem notificar aqui, porque o motor usado não o suporta. Nessas, mantém também a versão do browser.</p></details>
       <details name="help"><summary data-en="An app is showing an old version">Uma app mostra uma versão antiga</summary><p data-en="Choose the app and clear its cache. You stay signed in. Delete all data goes further: it signs you out and erases what the app keeps only on this computer.">Escolhe a app e limpa a cache. O login mantém-se. Apagar todos os dados vai mais longe: termina a sessão e elimina o que a app só guarda neste computador.</p></details>
-      <details name="help"><summary data-en="Do the apps share sign-ins?">As apps partilham o login?</summary><p data-en="No. Each has its own, separate from your browser's. Some services, such as Google, may refuse to sign in here.">Não. Cada uma tem o seu, separado do teu browser. Alguns serviços, como a Google, podem recusar o login aqui.</p></details>
-      <details name="help"><summary data-en="How do I use Bitwarden here?">Como uso o Bitwarden aqui?</summary><p data-en="Install it in Settings and turn it on in each app that needs it. Then bring the mouse to the top of that app's window and press the puzzle piece. As every app is separate, you sign in to Bitwarden once in each.">Instala-o nas Definições e liga-o em cada app que precise dele. Depois leva o rato ao topo da janela dessa app e carrega na peça de puzzle. Como cada app é separada, tens de entrar no Bitwarden uma vez em cada uma.</p></details>
+      <details name="help"><summary data-en="Do the apps share sign-ins?">As apps partilham o login?</summary><p data-en="Only if you want. Each starts with its own, separate from your browser's. On an app's page you can move it to the shared space, where sites and extensions work as in one browser: sign in to a site once and the apps there that use it are signed in too. Some services, such as Google, may refuse to sign in here.">Só se quiseres. Cada uma começa com o seu, separado do teu browser. Na página da app podes passá-la para o espaço comum, onde os sites e as extensões funcionam como num só browser: entras num site uma vez e as apps de lá que o usam ficam com a sessão. Alguns serviços, como a Google, podem recusar o login aqui.</p></details>
+      <details name="help"><summary data-en="How do I use Bitwarden here?">Como uso o Bitwarden aqui?</summary><p data-en="Install it in Settings and turn it on in each app that needs it. Then bring the mouse to the top of that app's window and press the puzzle piece. To sign in to Bitwarden only once, put those apps in the shared space; outside it, you sign in once in each.">Instala-o nas Definições e liga-o em cada app que precise dele. Depois leva o rato ao topo da janela dessa app e carrega na peça de puzzle. Para entrares no Bitwarden uma só vez, põe essas apps no espaço comum; fora dele, entras uma vez em cada uma.</p></details>
       <div class="about">
         <!--icon-->
         <h2>MyPWAs</h2><p id="version" role="status"></p>
@@ -406,7 +411,11 @@ function render() {
     $('autoStart').checked = app.autoStart; $('notifications').checked = app.notifications; $('songs').checked = app.songs; $('onTop').checked = app.onTop; $('zoom').value = app.zoom;
   }
   if (app) {
+    for (const r of document.getElementsByName('space')) r.checked = r.value === (app.shared ? 'shared' : 'own');
+    const mates = apps.filter((a) => a.shared && a !== app).map((a) => a.name).join(', ');
     $('uses').hidden = !extensions.length;
+    $('usesTitle').textContent = app.shared ? t('Extensões do espaço comum', 'Shared space extensions') : t('Extensões', 'Extensions');
+    $('usesHint').hidden = !app.shared || !mates; $('usesHint').textContent = t(`Valem também para: ${mates}.`, `Also used by: ${mates}.`);
     $('useList').replaceChildren(...extensions.map((x) => {
       const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input');
       l.className = 'switch'; s.textContent = x.name; i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = app.extensions.includes(x.key);
@@ -509,6 +518,7 @@ function asking(what) {
   $('confirm').hidden = !what; $('actions').hidden = !!what;
   if (!what) return;
   $('question').textContent = what === 'remove' ? t('Remover do MyPWAs? O login fica guardado.', 'Remove from MyPWAs? The sign-in is kept.')
+    : apps.find((a) => a.id === chosen)?.shared ? t('Apagar o login e tudo o que o site desta app guarda neste computador? As outras apps, as extensões e os logins feitos noutros sites, como a Google, mantêm-se. Não dá para recuperar.', 'Delete the sign-in and everything this app\'s site keeps on this computer? Other apps, extensions and sign-ins made on other sites, such as Google, stay. This cannot be undone.')
     : t('Apagar logins, palavras-passe e tudo o que esta app guarda neste computador? Não dá para recuperar.', 'Delete sign-ins, passwords and everything this app keeps on this computer? This cannot be undone.');
   $('yes').textContent = what === 'remove' ? t('Remover', 'Remove') : t('Apagar', 'Delete');
   $('no').focus();
@@ -562,6 +572,10 @@ $('name').onblur = () => {
   if (name && name !== app.name) send('rename', { id: app.id, name }); else $('name').value = app.name;
 };
 $('close').onchange = (e) => send('set', { id: chosen, key: 'onClose', value: e.target.value });
+$('space').onchange = (e) => {
+  const shared = e.target.value === 'shared'; send('share', { id: chosen, value: shared });
+  notice(shared ? t('Entra outra vez nesta app. O espaço só dela fica guardado, se quiseres voltar.', 'Sign in to this app again. Its own space is kept, in case you go back.') : t('A app voltou ao espaço só dela.', 'The app is back in its own space.'));
+};
 for (const key of ['autoStart', 'notifications', 'songs', 'onTop']) $(key).onchange = (e) => send('set', { id: chosen, key, value: e.target.checked });
 $('form').onsubmit = (e) => {
   e.preventDefault();
@@ -704,7 +718,7 @@ function meter() {
     [t('Memória do MyPWAs', 'MyPWAs memory'), size(total)], [t('CPU do MyPWAs', 'MyPWAs CPU'), percent(Math.min(100, sum(stats.processes, 'cpu')))],
     [t('Memória do computador', 'Computer memory'), t(`${percent(used * 100)} de ${size(stats.ram)}`, `${percent(used * 100)} of ${size(stats.ram)}`)], [t('Núcleos lógicos', 'Logical cores'), num(stats.cores)],
     [t('Processos', 'Processes'), num(stats.processes.length)], ['Threads', num(sum(stats.processes, 'threads'))], ['Handles', num(sum(stats.processes, 'handles'))], [t('Tempo de CPU', 'CPU time'), span(sum(stats.processes, 'cpuSeconds'))],
-    [t('Disco das apps', 'Disk used by apps'), size(sum(all, 'disk'))], [t('Motor WebView2', 'WebView2 engine'), stats.engine],
+    [t('Disco das apps', 'Disk used by apps'), size(sum(all, 'disk') + (stats.common || 0))], [t('Motor WebView2', 'WebView2 engine'), stats.engine],
   ]);
 
   arrange($('crew'), [...stats.processes].sort((a, b) => b.memory - a.memory).map((p) => {
@@ -731,7 +745,7 @@ function inside(r, a) {
     [t('Estado', 'State'), a.id ? says(a) : null], [t('A tocar', 'Playing'), a.playing],
     ['PID', a.mine.map((p) => p.pid).join(', ')], ['Threads', off ? null : n(sum(a.mine, 'threads'))], ['Handles', off ? null : n(sum(a.mine, 'handles'))], [t('Tempo de CPU', 'CPU time'), off ? null : span(sum(a.mine, 'cpuSeconds'))],
     [t('Memória JavaScript', 'JavaScript memory'), m.JSHeapUsedSize == null ? null : size(m.JSHeapUsedSize)], [t('Elementos na página', 'Elements on the page'), n(m.Nodes)], [t('Ouvintes de eventos', 'Event listeners'), n(m.JSEventListeners)], [t('Molduras', 'Frames'), n(m.Frames)],
-    ...(a.life ? [[t('Em disco', 'On disk'), size(a.disk)], [t('Total ligada', 'Total running'), span(a.life.on)], [t('Total à vista', 'Total open'), span(a.life.seen)], [t('Arranques', 'Starts'), n(a.life.opens)], [t('Notificações', 'Notifications'), n(a.life.notifications)], [t('Músicas', 'Songs'), n(a.life.songs)], [t('Quedas', 'Crashes'), n(a.life.crashes)]] : []),
+    ...(a.life ? [[t('Em disco', 'On disk'), a.disk === null ? t('no espaço comum', 'in the shared space') : size(a.disk)], [t('Total ligada', 'Total running'), span(a.life.on)], [t('Total à vista', 'Total open'), span(a.life.seen)], [t('Arranques', 'Starts'), n(a.life.opens)], [t('Notificações', 'Notifications'), n(a.life.notifications)], [t('Músicas', 'Songs'), n(a.life.songs)], [t('Quedas', 'Crashes'), n(a.life.crashes)]] : []),
   ]);
   const does = !a.id ? [] : [[a.state === 'off' ? t('Abrir', 'Open') : t('Mostrar', 'Show'), 'open'], a.canSleep && [t('Adormecer', 'Put to sleep'), 'sleep'], !off && [t('Sair da app', 'Quit app'), 'quit']].filter(Boolean);
   if (r.tools.dataset.has !== does.join()) { r.tools.dataset.has = does.join(); r.tools.replaceChildren(...does.map(([text, type]) => { const b = el('button', text); b.onclick = () => send(type, { id: a.id }); return b; })); }

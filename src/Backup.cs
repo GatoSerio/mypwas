@@ -14,16 +14,17 @@ static partial class Backup
     const int Newest = 1;
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, Converters = { new JsonStringEnumConverter(allowIntegerValues: false) } };
 
-    sealed record Contents(string? Format, int Version, DateTime Made, Preferences? Settings, List<Entry?>? Apps, List<Extra?>? Extensions);
+    sealed record Contents(string? Format, int Version, DateTime Made, Preferences? Settings, List<Entry?>? Apps, List<Extra?>? Extensions, List<string?>? Shared);
     sealed record Preferences(string? Language, Theme Theme, bool BarAlways, bool Quiet);
     /// <param name="Icon">A PNG in base64.</param>
-    sealed record Entry(string? Id, string? Name, string? Url, CloseAction OnClose, bool AutoStart, bool Notifications, bool Songs, bool OnTop, int Zoom, List<string?>? Extensions, string? Icon);
+    sealed record Entry(string? Id, string? Name, string? Url, CloseAction OnClose, bool AutoStart, bool Notifications, bool Songs, bool OnTop, int Zoom, List<string?>? Extensions, string? Icon, bool Shared);
     sealed record Extra(string? Key, string? Name);
 
     /// <summary>A file read and checked, ready to use.</summary>
     /// <param name="Apps">Each app in the file, with its icon and the app it already is here, if any.</param>
+    /// <param name="Shared">Extensions of the shared profile that are installed here.</param>
     /// <param name="Missing">Names of extensions its apps use and this computer lacks.</param>
-    public sealed record Plan(DateTime Made, List<(PwaConfig App, Bitmap? Icon, PwaConfig? Here)> Apps, Action<Settings> Settings, List<string> Missing) : IDisposable
+    public sealed record Plan(DateTime Made, List<(PwaConfig App, Bitmap? Icon, PwaConfig? Here)> Apps, Action<Settings> Settings, List<string> Missing, List<string> Shared) : IDisposable
     {
         public List<PwaConfig> Gone => Store.Apps.Where(a => Apps.All(x => x.Here != a)).ToList();
         public void Dispose() { foreach (var (_, icon, _) in Apps) icon?.Dispose(); }
@@ -36,8 +37,9 @@ static partial class Backup
     {
         var s = Store.Settings;
         var contents = new Contents(Kind, Newest, DateTime.UtcNow, new(s.Language, s.Theme, s.BarAlways, s.Quiet),
-            [.. Store.Apps.Select(a => new Entry(a.Id, a.Name, a.Url, a.OnClose, a.AutoStart, a.Notifications, a.Songs, a.OnTop, a.Zoom, [.. a.Extensions], Icon(a)))],
-            [.. Store.Extensions.Select(e => new Extra(e.Key, e.Name))]);
+            [.. Store.Apps.Select(a => new Entry(a.Id, a.Name, a.Url, a.OnClose, a.AutoStart, a.Notifications, a.Songs, a.OnTop, a.Zoom, [.. a.Extensions], Icon(a), a.Shared))],
+            [.. Store.Extensions.Select(e => new Extra(e.Key, e.Name))],
+            [.. s.SharedExtensions]);
         var temp = path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(contents, Json));
         File.Move(temp, path, true); // never half a file over a good one
@@ -69,7 +71,7 @@ static partial class Backup
             {
                 Name = name, Url = url.AbsoluteUri, OnClose = e.OnClose, AutoStart = e.AutoStart, Notifications = e.Notifications, Songs = e.Songs, OnTop = e.OnTop,
                 Zoom = Math.Clamp(e.Zoom, 50, 200),
-                Extensions = [.. (e.Extensions ?? []).OfType<string>().Distinct().Where(k => Store.Extensions.Any(x => x.Key == k))],
+                Shared = e.Shared, Extensions = Installed(e.Extensions),
             };
             if (apps.Any(x => x.App.Url == app.Url && x.App.Name == app.Name)) continue;
             // The same app: the same address, or the same id still on the same site.
@@ -84,15 +86,17 @@ static partial class Backup
         }
         if (apps.Count == 0) throw new UserException(L.T("Este backup não tem apps.", "This backup has no apps."));
 
-        var used = c.Apps.OfType<Entry>().SelectMany(e => e.Extensions ?? []).OfType<string>().ToHashSet();
+        var used = c.Apps.OfType<Entry>().SelectMany(e => e.Extensions ?? []).Concat(c.Shared ?? []).OfType<string>().ToHashSet();
         var missing = (c.Extensions ?? []).OfType<Extra>().Where(x => x.Key != null && used.Contains(x.Key) && Store.Extensions.All(e => e.Key != x.Key)).Select(x => Manifest.Clean(x.Name ?? x.Key!)).Distinct().Take(20).ToList();
         return new Plan(c.Made, apps, s =>
         {
             if (c.Settings is not { } p) return;
             s.Language = p.Language is "pt" or "en" ? p.Language : "auto";
             (s.Theme, s.BarAlways, s.Quiet) = (p.Theme, p.BarAlways, p.Quiet);
-        }, missing);
+        }, missing, Installed(c.Shared));
     }
+
+    static List<string> Installed(List<string?>? keys) => [.. (keys ?? []).OfType<string>().Distinct().Where(k => Store.Extensions.Any(x => x.Key == k))];
 
     static UserException Wrong() => new(L.T("Este ficheiro não é um backup do MyPWAs, ou está estragado.", "This file is not a MyPWAs backup, or it is damaged."));
     [GeneratedRegex("^[a-z0-9]{1,40}$")] private static partial Regex PlainId();

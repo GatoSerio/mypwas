@@ -118,9 +118,10 @@ class ChromeForm : Form
         var inside = p.X >= 0 && p.X < ClientSize.Width && p.Y >= -LogicalToDeviceUnits(8);
         if (!strip.Visible)
         {
-            // A short pause at the edge, so crossing it on the way elsewhere does nothing.
-            near = ours && inside && p.Y < LogicalToDeviceUnits(8) && MouseButtons == MouseButtons.None ? near + 1 : 0;
-            if (near >= 2) ShowBar(400);
+            // A short pause near the top, so crossing it on the way elsewhere does nothing. Below the very
+            // edge the page may have buttons of its own, so there the pause is longer.
+            near = ours && inside && p.Y < LogicalToDeviceUnits(20) && MouseButtons == MouseButtons.None ? near + 1 : 0;
+            if (near >= (p.Y < LogicalToDeviceUnits(8) ? 2 : 4)) ShowBar(400);
             return;
         }
         near = 0;
