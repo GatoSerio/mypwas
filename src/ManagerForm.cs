@@ -84,6 +84,7 @@ sealed class ManagerForm : ChromeForm
                 if (Store.Extensions.Find(x => x.Key == m.GetProperty("key").GetString()) is { } gone) await host.RemoveExtension(gone);
                 return;
             }
+            if (type == "order") { Store.Reorder([.. m.GetProperty("ids").EnumerateArray().Select(i => i.GetString() ?? "")]); Push(); return; }
             if (type == "clearAll") { await Clear(Store.Apps.ToList(), false); return; }
 
             var id = m.GetProperty("id").GetString();

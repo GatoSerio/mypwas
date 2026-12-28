@@ -16,7 +16,7 @@ We wanted more options for each app, and one place to control them all. So we bu
 | 📌 **Stays in the tray** | Closing a window can keep the app running, put it to sleep to save memory, or quit it. You choose for each app. |
 | 🔔 **Notifies** | Notifications carry the app's own name and icon, with badges on the taskbar and in the tray. |
 | 🎵 **Music** | Previous, play or pause, and next on the taskbar preview, for apps that tell Windows what they play. It can also tell you when the song changes. |
-| 🎛️ **Control panel** | Every app on one shelf, with its state and its options. |
+| 🎛️ **Control panel** | Every app on one shelf, with its state and its options. Drag them into the order you like. |
 | 🚀 **Starts with Windows** | Only the apps you pick. |
 | 🪟 **Its own window** | A title bar in the app's colour that hides until the mouse reaches the top. Zoom and always on top, too. |
 | 🔒 **Separate sign-ins** | Each app has its own profile. Clear its cache, or delete all its data, without touching the others. |

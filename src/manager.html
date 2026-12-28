@@ -117,6 +117,7 @@
   nav button[aria-current=true] { background: var(--stage); }
   nav img { width: var(--pic); height: var(--pic); border-radius: 23%; }
   nav .suspended img { opacity: .45; }
+  nav .moving { z-index: 1; background: var(--deep); transition: none; } nav:has(.moving) { cursor: grabbing; user-select: none; }
   nav button::after { content: ""; position: absolute; bottom: 7px; height: 4px; border-radius: 2px; width: 0; background: var(--lit); transition: width .2s; }
   nav .open::after { width: 24px; }
   nav .tray::after { width: 4px; }
@@ -368,20 +369,62 @@ function render() {
     d.append(s, b); return d;
   }));
   $('bitwarden').hidden = extensions.some((x) => x.key === 'bitwarden');
+  if (dragging) return; // drawn again when the app is dropped
   const focused = document.activeElement?.dataset?.id;
   $('apps').replaceChildren(...apps.map((a) => {
     const b = document.createElement('button'), i = document.createElement('img');
-    i.src = a.icon; i.alt = '';
+    i.src = a.icon; i.alt = ''; i.draggable = false;
     b.className = a.state; b.dataset.id = a.id; b.title = a.name;
     b.setAttribute('aria-label', `${a.name}: ${says(a)}`); b.setAttribute('aria-current', a.id === chosen);
     b.append(i);
     if (a.badge) { const n = document.createElement('b'); n.textContent = a.badge > 99 ? '99+' : a.badge > 0 ? a.badge : ''; b.append(n); }
     b.onclick = () => choose(a.id); b.ondblclick = () => send('open', { id: a.id });
+    b.onpointerdown = (e) => { if (e.button === 0 && e.pointerType !== 'touch') lift(b, e.clientX); };
+    b.setAttribute('aria-keyshortcuts', 'Control+ArrowLeft Control+ArrowRight');
+    b.onkeydown = (e) => {
+      const to = !e.ctrlKey ? null : e.key === 'ArrowLeft' ? b.previousSibling : e.key === 'ArrowRight' ? b.nextSibling : null;
+      if (!to) return;
+      e.preventDefault(); e.key === 'ArrowLeft' ? to.before(b) : to.after(b); b.focus(); b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); reorder();
+    };
     return b;
   }));
   $('plus').setAttribute('aria-current', chosen === null); $('gear').setAttribute('aria-current', chosen === ABOUT);
   edges();
   if (focused !== undefined) [...$('apps').children].find((b) => b.dataset.id === focused)?.focus({ preventScroll: true });
+}
+
+let dragging = false;
+const reorder = () => send('order', { ids: [...$('apps').children].map((b) => b.dataset.id) });
+/** Drags an app along the shelf. The others make room as it goes. */
+function lift(b, from) {
+  const shelf = $('apps'), before = [...shelf.children], grip = from - b.getBoundingClientRect().left, stop = new AbortController();
+  let x = from, frame = 0;
+  const step = () => {
+    const box = shelf.getBoundingClientRect(), near = 40;
+    if (x < box.left + near) shelf.scrollLeft -= 8; else if (x > box.right - near) shelf.scrollLeft += 8;
+    b.style.transform = '';
+    const middle = x - grip + b.offsetWidth / 2, at = (o) => { const r = o.getBoundingClientRect(); return r.left + r.width / 2; };
+    while (b.previousSibling && middle < at(b.previousSibling)) b.previousSibling.before(b);
+    while (b.nextSibling && middle > at(b.nextSibling)) b.nextSibling.after(b);
+    b.style.transform = `translateX(${x - grip - b.getBoundingClientRect().left}px)`;
+    frame = requestAnimationFrame(step);
+  };
+  const end = (keep) => {
+    stop.abort();
+    if (!dragging) return;
+    cancelAnimationFrame(frame); b.classList.remove('moving'); b.style.transform = '';
+    if (keep) reorder(); else shelf.replaceChildren(...before);
+    addEventListener('click', (e) => e.stopPropagation(), { capture: true, once: true, signal: AbortSignal.timeout(50) }); // dropping is not choosing
+    dragging = false;
+    if (!keep) render();
+  };
+  const on = (type, f) => addEventListener(type, f, { signal: stop.signal });
+  on('pointermove', (e) => {
+    x = e.clientX;
+    if (!dragging && Math.abs(x - from) > 6) { dragging = true; b.classList.add('moving'); step(); }
+  });
+  on('pointerup', () => end(true)); on('pointercancel', () => end(false)); on('blur', () => end(false));
+  on('keydown', (e) => { if (e.key === 'Escape') end(false); });
 }
 
 /** Which sides of the shelf have more apps than fit. */

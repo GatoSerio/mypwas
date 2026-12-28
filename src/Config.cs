@@ -114,6 +114,15 @@ static class Store
         }
     }
 
+    /// <summary>The order on the shelf and in the tray menu. Apps not named go last, as they were.</summary>
+    public static void Reorder(List<string> ids)
+    {
+        var sorted = Apps.OrderBy(a => ids.IndexOf(a.Id) is >= 0 and var at ? at : int.MaxValue).ToList();
+        Apps.Clear();
+        Apps.AddRange(sorted);
+        Save();
+    }
+
     public static void Save() => Write(File_, Apps);
     public static void SaveExtensions() => Write(ExtensionsFile, Extensions);
 
