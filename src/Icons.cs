@@ -8,10 +8,13 @@ static class Icons
     static readonly int[] Sizes = [16, 20, 24, 32, 48, 64, 256];
 
     /// <summary>Saves the picture as id.ico (windows, tray, shortcuts) and id.png (notifications).</summary>
-    public static void Save(PwaConfig app, Bitmap source)
+    public static void Save(PwaConfig app, Bitmap source) => File.WriteAllBytes(Path.ChangeExtension(app.IconPath, ".png"), SaveIco(app.IconPath, source));
+
+    /// <summary>Saves the picture in every size Windows uses. Returns the largest, as PNG.</summary>
+    public static byte[] SaveIco(string path, Bitmap source)
     {
         var frames = Sizes.Select(s => { using var b = Resize(source, s); return Png(b); }).ToArray();
-        using (var w = new BinaryWriter(File.Create(app.IconPath)))
+        using (var w = new BinaryWriter(File.Create(path)))
         {
             w.Write((short)0); w.Write((short)1); w.Write((short)frames.Length);
             var offset = 6 + 16 * frames.Length;
@@ -25,7 +28,7 @@ static class Icons
             }
             foreach (var f in frames) w.Write(f);
         }
-        File.WriteAllBytes(Path.ChangeExtension(app.IconPath, ".png"), frames[^1]);
+        return frames[^1];
     }
 
     public static Bitmap Letter(string name)

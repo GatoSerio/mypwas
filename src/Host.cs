@@ -26,7 +26,8 @@ sealed class Host : ApplicationContext
         Shell.RegisterAll();
         Updater.CleanUp();
         Toasts.CleanUp();
-        Updater.Changed += () => Changed?.Invoke();
+        Updater.Changed += () => { Changed?.Invoke(); AnnounceUpdate(); };
+        if (Store.Settings.Announced == Installer.Version) Toasts.Remove(Shell.ManagerAumid, "update", "update"); // done
         updates.Tick += (_, _) => { updates.Interval = 12 * 60 * 60 * 1000; if (Store.Settings.AutoUpdate) { _ = Updater.Check(true); _ = UpdateExtensions(); } };
         Store.SettingsChanged += () => Changed?.Invoke();
         updates.Enabled = !Store.Isolated;
@@ -49,6 +50,9 @@ sealed class Host : ApplicationContext
         switch (parts[0])
         {
             case "open" when Store.Apps.Find(a => a.Id == parts[1]) is { } app: Open(app); break;
+            case "shortcut" when parts[1].Split(' ') is [var n, var id] && int.TryParse(n, out var at) && Store.Apps.Find(a => a.Id == id) is { } app:
+                if (at >= 0 && at < app.Shortcuts.Count) Window(app).Go(app.Shortcuts[at].Url); else Open(app);
+                break;
             case "add" when Uri.TryCreate(parts[1], UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https": _ = AddAndOpen(uri); break;
             case "backup": try { Backup.Write(parts[1]); Log.Write("backup guardado"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("backup: " + e.Message); } break;
             case "restore": Manage(); manager!.Restore(parts[1]); break; // shows what is in it and asks
@@ -58,6 +62,24 @@ sealed class Host : ApplicationContext
             case "quit": Exit(); break;
             default: Manage(); break;
         }
+    }
+
+    /// <summary>Tells once about each new version, unless the panel is in front, which shows it.</summary>
+    void AnnounceUpdate()
+    {
+        if (Updater.State != "available" || Updater.Latest == Store.Settings.Announced || Store.Settings.Quiet) return;
+        Store.Announce(Updater.Latest);
+        if (manager is { IsDisposed: false } && Form.ActiveForm == manager) return;
+        var notice = new Notice($"MyPWAs {Updater.Latest}", L.T("Há uma versão nova. As apps abertas fecham durante a atualização.", "There is a new version. Open apps close during the update."), "update")
+        {
+            Actions = [("update", L.T("Atualizar", "Update")), ("later", L.T("Agora não", "Not now"))],
+        };
+        Toasts.Show(Shell.ManagerAumid, "MyPWAs", notice, "update", action => ui.BeginInvoke(async () =>
+        {
+            if (action == "later") return;
+            if (action == "update") await Updater.Update();
+            if (action == "" || Updater.Error != "") Manage(); // the panel says what is new, or what went wrong
+        }));
     }
 
     async Task AddExtension(string file)
@@ -244,6 +266,7 @@ sealed class Host : ApplicationContext
         Store.Save();
         Lifetimes.Forget(app.Id);
         Shell.Unregister(app);
+        app.DeleteIcons(app.Shortcuts);
         Shell.SyncAutoStart();
         Changed?.Invoke();
     }

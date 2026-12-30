@@ -14,7 +14,7 @@ static class Program
         string? Value(string flag) => Array.IndexOf(args, flag) is >= 0 and var i && i + 1 < args.Length ? args[i + 1] : null;
         Store.Init(Value("--data"));
         Store.Load();
-        var command = Value("--app") is { } id ? "open " + id
+        var command = Value("--app") is { } id ? (Value("--shortcut") is { } n ? $"shortcut {n} {id}" : "open " + id)
             : Value("--add") is { } url ? "add " + url
             : Value("--backup") is { } save ? "backup " + Path.GetFullPath(save)
             : Value("--restore") is { } from ? "restore " + Path.GetFullPath(from)

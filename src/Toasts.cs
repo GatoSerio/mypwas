@@ -24,9 +24,12 @@ static class Toasts
     /// <param name="group">Keeps apart the tags of who asks: the page, or us.</param>
     /// <param name="clicked">Gets the button that was pressed, empty for the notification itself.</param>
     /// <param name="closed">The user sent it away without opening it.</param>
-    public static void Show(PwaConfig app, Notice n, string group, Action<string> clicked, Action? closed = null)
+    public static void Show(PwaConfig app, Notice n, string group, Action<string> clicked, Action? closed = null) => Show(app.Aumid, app.Id, n, group, clicked, closed);
+
+    /// <param name="aumid">Whose name and icon it carries.</param>
+    public static void Show(string aumid, string id, Notice n, string group, Action<string> clicked, Action? closed = null)
     {
-        Log.Write($"[{app.Id}] notificação");
+        Log.Write($"[{id}] notificação");
         try
         {
             var xml = new XmlDocument();
@@ -56,10 +59,10 @@ static class Toasts
             toast.Activated += (_, e) => clicked((e as ToastActivatedEventArgs)?.Arguments ?? "");
             // Only when it is sent away. If its time runs out it goes to the notification centre, and still counts.
             toast.Dismissed += (_, e) => { if (e.Reason == ToastDismissalReason.UserCanceled) closed?.Invoke(); };
-            toast.Failed += (_, e) => Log.Write($"[{app.Id}] notificação falhou: {e.ErrorCode.Message}");
+            toast.Failed += (_, e) => Log.Write($"[{id}] notificação falhou: {e.ErrorCode.Message}");
             Alive.AddLast(toast);
             if (Alive.Count > 50) Alive.RemoveFirst();
-            ToastNotificationManager.CreateToastNotifier(app.Aumid).Show(toast);
+            ToastNotificationManager.CreateToastNotifier(aumid).Show(toast);
 
             void Picture(string data, string place)
             {
@@ -70,13 +73,15 @@ static class Toasts
                 text[0].ParentNode.AppendChild(image);
             }
         }
-        catch (Exception e) { Log.Write($"[{app.Id}] notificação falhou: {e.Message}"); }
+        catch (Exception e) { Log.Write($"[{id}] notificação falhou: {e.Message}"); }
     }
 
-    public static void Remove(PwaConfig app, string tag, string group)
+    public static void Remove(PwaConfig app, string tag, string group) => Remove(app.Aumid, tag, group);
+
+    public static void Remove(string aumid, string tag, string group)
     {
-        try { ToastNotificationManager.History.Remove(Short(tag), group, app.Aumid); }
-        catch (Exception e) { Log.Write($"[{app.Id}] retirar notificação: {e.Message}"); }
+        try { ToastNotificationManager.History.Remove(Short(tag), group, aumid); }
+        catch (Exception e) { Log.Write($"retirar notificação de {aumid}: {e.Message}"); }
     }
 
     /// <summary>Windows keeps notifications for three days, and reads their pictures from the disk.</summary>

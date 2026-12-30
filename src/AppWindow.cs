@@ -47,6 +47,8 @@ sealed partial class AppWindow : ChromeForm
     {
         menu.Items.Clear();
         menu.Items.Add(L.T("Abrir", "Open"), null, (_, _) => Reveal()).Font = new Font(menu.Font, FontStyle.Bold);
+        foreach (var s in app.Shortcuts) menu.Items.Add(s.Name.Replace("&", "&&"), null, (_, _) => Go(s.Url));
+        if (app.Shortcuts.Count > 0) menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.T("Recarregar", "Reload"), null, (_, _) => Reload());
         menu.Items.Add(new ToolStripMenuItem(L.T("Silenciar notificações", "Mute notifications"), null, (_, _) => muted = !muted) { Checked = muted });
         foreach (var e in Popups) menu.Items.Add(e.Name.Replace("&", "&&"), null, (_, _) => { Reveal(); OpenPopup(e); });
@@ -193,6 +195,49 @@ sealed partial class AppWindow : ChromeForm
         Shell.SetForegroundWindow(Handle);
     }
 
+    string? first; // the page to open with, instead of the app's start
+    bool started;
+
+    /// <summary>Opens the window on one of the app's pages.</summary>
+    public void Go(string url)
+    {
+        if (!started) first = url;
+        Reveal();
+        if (started) web.CoreWebView2?.Navigate(url);
+    }
+
+    DateTime manifestRead;
+
+    /// <summary>Takes the app's shortcuts from its manifest. Through the page, as it may need its sign-in.</summary>
+    async Task ReadShortcuts(CoreWebView2 core)
+    {
+        if (DateTime.UtcNow - manifestRead < TimeSpan.FromHours(6) || !app.SameOrigin(core.Source)) return;
+        manifestRead = DateTime.UtcNow;
+        try
+        {
+            using var doc = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getAppManifest", "{}"));
+            // A page without one, such as a sign-in, says nothing about the shortcuts: the next page may.
+            if (!doc.RootElement.TryGetProperty("data", out var data) || data.GetString() is not { Length: > 0 and < 1_000_000 } json || !Uri.TryCreate(doc.RootElement.GetProperty("url").GetString(), UriKind.Absolute, out var at)) { manifestRead = default; return; }
+            var found = Manifest.Shortcuts(json, at, app);
+            if (found.Select(s => (s.Name, s.Url, s.Picture)).SequenceEqual(app.Shortcuts.Select(s => (s.Name, s.Url, s.Picture)))) return;
+            for (var i = 0; i < found.Count; i++)
+            {
+                var (data64, _) = await Pictures(found[i].Picture, "");
+                if (data64 == "") continue;
+                using var picture = Manifest.Decode(Convert.FromBase64String(data64));
+                if (picture == null) continue;
+                var name = $"{app.Id}-{Guid.NewGuid():N}.ico"; // a new name each time: Windows remembers icons by theirs
+                found[i] = found[i] with { Icon = name };
+                Icons.SaveIco(app.IconOf(found[i]), picture);
+            }
+            var old = app.Shortcuts;
+            if (!Store.Apps.Contains(app)) old = found; // removed meanwhile
+            else { app.Shortcuts = found; Store.Save(); Shell.SetJumpList(app); }
+            app.DeleteIcons(old);
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException or JsonException or KeyNotFoundException or FormatException or IOException or UnauthorizedAccessException or ArgumentException or ExternalException) { Log.Write($"[{app.Id}] atalhos: {e.Message}"); }
+    }
+
     public void Quit() { exiting = true; Close(); }
 
     public void Renamed() { Text = app.Name; SetHeading(app.Name); tray.Text = Short(app.Name); }
@@ -202,6 +247,7 @@ sealed partial class AppWindow : ChromeForm
         // Hiding the form is not enough: the page only learns it is hidden, and can only be
         // suspended, when the control itself is not visible.
         web = new WebView2 { Dock = DockStyle.Fill, Visible = Visible };
+        started = false;
         Controls.Add(web);
         var current = web;
         try
@@ -225,7 +271,7 @@ sealed partial class AppWindow : ChromeForm
             core.NewWindowRequested += OnNewWindow;
             core.SourceChanged += (_, _) => OnTitle(core.DocumentTitle);
             core.DocumentTitleChanged += (_, _) => OnTitle(core.DocumentTitle);
-            core.NavigationCompleted += (_, _) => everLoaded = true;
+            core.NavigationCompleted += (_, e) => { everLoaded = true; if (e.IsSuccess) _ = ReadShortcuts(core); };
             core.NavigationCompleted += (_, e) => Log.Write($"[{app.Id}] página {(e.IsSuccess ? "carregada" : "falhou: " + e.WebErrorStatus)}");
             core.WindowCloseRequested += (_, _) => Close();
             core.ContainsFullScreenElementChanged += (_, _) => FullScreen(core.ContainsFullScreenElement);
@@ -235,7 +281,8 @@ sealed partial class AppWindow : ChromeForm
             await SyncPermission(core);
             try { await WatchWorkers(core); } catch (Exception e) when (e is COMException or ArgumentException) { Log.Write($"[{app.Id}] service workers: {e.Message}"); }
             if (current.IsDisposed) return;
-            core.Navigate(app.Url);
+            core.Navigate(first ?? app.Url);
+            (first, started) = (null, true);
         }
         catch (ObjectDisposedException) { }
         catch (Exception e)

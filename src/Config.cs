@@ -13,6 +13,11 @@ enum CloseAction
     Exit,
 }
 
+/// <summary>A page of the app that its manifest offers directly, such as "New message".</summary>
+/// <param name="Picture">Where its icon came from.</param>
+/// <param name="Icon">The file with it, in the icons folder. Empty when the app's own serves.</param>
+sealed record Shortcut(string Name, string Url, string Picture, string Icon);
+
 sealed class PwaConfig
 {
     public string Id { get; set; } = "";
@@ -30,6 +35,14 @@ sealed class PwaConfig
     public bool Shared { get; set; }
     /// <summary>Keys of the extensions it uses in its own profile.</summary>
     public List<string> Extensions { get; set; } = [];
+    /// <summary>Read from its manifest each time it opens.</summary>
+    public List<Shortcut> Shortcuts { get; set; } = [];
+    public string IconOf(Shortcut s) => s.Icon == "" ? IconPath : Path.Combine(Path.GetDirectoryName(IconPath)!, Path.GetFileName(s.Icon));
+    public void DeleteIcons(List<Shortcut> of)
+    {
+        try { foreach (var s in of) if (s.Icon != "") File.Delete(IconOf(s)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write($"[{Id}] atalhos: {e.Message}"); }
+    }
     public int[]? Bounds { get; set; }
     public bool Maximized { get; set; }
 
@@ -56,6 +69,8 @@ sealed class Settings
     /// <summary>Do not disturb: no app notifies.</summary>
     public bool Quiet { get; set; }
     public bool AutoUpdate { get; set; } = true;
+    /// <summary>The last new version there was a notification about.</summary>
+    public string Announced { get; set; } = "";
     /// <summary>Keys of the extensions on in the shared profile.</summary>
     public List<string> SharedExtensions { get; set; } = [];
 }
@@ -140,6 +155,9 @@ static class Store
         Write(SettingsFile, Settings);
         SettingsChanged?.Invoke();
     }
+
+    /// <summary>Not a choice of the user's, so nothing on the screen has to follow it.</summary>
+    public static void Announce(string version) { Settings.Announced = version; Write(SettingsFile, Settings); }
 
     static void Write<T>(string path, T value)
     {

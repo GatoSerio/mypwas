@@ -61,6 +61,26 @@ static partial class Manifest
         string Named() => Clean(name) is { Length: > 0 } s ? s : page.Host;
     }
 
+    /// <summary>The shortcuts in a manifest, without their icon files. Only pages of the app's own site.</summary>
+    public static List<Shortcut> Shortcuts(string json, Uri at, PwaConfig app)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("shortcuts", out var list) || list.ValueKind != JsonValueKind.Array) return [];
+        var found = new List<Shortcut>();
+        foreach (var s in list.EnumerateArray())
+        {
+            var name = Clean(Text(s, "name") ?? Text(s, "short_name") ?? "");
+            if (name == "" || Text(s, "url") is not { } to || !Uri.TryCreate(at, to, out var url) || !app.SameOrigin(url.AbsoluteUri)) continue;
+            var picture = !s.TryGetProperty("icons", out var icons) || icons.ValueKind != JsonValueKind.Array ? null : icons.EnumerateArray()
+                .Where(i => Text(i, "src") != null && Text(i, "type") != "image/svg+xml")
+                .OrderBy(i => Math.Abs(Size(i) - 96))
+                .Select(i => Uri.TryCreate(at, Text(i, "src")!, out var u) ? u.AbsoluteUri : null).FirstOrDefault(u => u is { Length: < 2000 });
+            found.Add(new(name, url.AbsoluteUri, picture ?? "", ""));
+            if (found.Count == 10) break; // about as many as Windows shows
+        }
+        return found;
+    }
+
     /// <summary>A picture from outside. Null when it is not one we open, such as svg or webp, or is too big.</summary>
     public static Bitmap? Decode(byte[] bytes)
     {

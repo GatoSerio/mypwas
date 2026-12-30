@@ -15,6 +15,7 @@ We wanted more options for each app, and one place to control them all. So we bu
 |---|---|
 | 📌 **Stays in the tray** | Closing a window can keep the app running, put it to sleep to save memory, or quit it. You choose for each app. |
 | 🔔 **Notifies** | Notifications carry the app's own name and icon, with their pictures and buttons, and badges on the taskbar and in the tray. |
+| ↗️ **Shortcuts** | Right-click an app on the taskbar or in the tray to go straight to one of its pages, for apps that offer shortcuts. |
 | 🎵 **Music** | Previous, play or pause, and next on the taskbar preview, for apps that tell Windows what they play. It can also tell you when the song changes. |
 | 🎛️ **Control panel** | Every app on one shelf, with its state and its options. Drag them into the order you like. |
 | 📊 **Pisco's page** | Press the yellow face to see the memory, processor, disk and running time of each app, live. Pisco balances them on his head and tells you which one could sleep. |
@@ -51,7 +52,7 @@ Expand-Archive "$env:TEMP\MyPWAs.zip" "$env:TEMP\MyPWAs-files" -Force
 
 There is no portable version: Windows ties saved sign-ins to your user on your computer, so they would not travel with it.
 
-- 🔄 **Update:** it looks for new versions by itself and shows an **Update** button when there is one.
+- 🔄 **Update:** it looks for new versions by itself, tells you once about each with a notification, and shows an **Update** button in the panel.
 - 🗑️ **Uninstall:** from Installed apps in Windows Settings. Your apps and sign-ins stay in `%LOCALAPPDATA%\MyPWAs`; delete that folder to remove them too.
 
 ## 🖱️ Use
