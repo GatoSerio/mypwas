@@ -4,7 +4,7 @@ using Microsoft.Win32;
 namespace MyPWAs;
 
 /// <summary>What an app's page says it is playing.</summary>
-sealed record Media(string Title, string Artist, bool Playing, bool Previous, bool Next);
+sealed record Media(string Title, string Artist, string Cover, bool Playing, bool Previous, bool Next);
 
 /// <summary>Previous, play or pause, and next, under the window's preview on the taskbar.</summary>
 sealed class MediaButtons(IntPtr window) : IDisposable

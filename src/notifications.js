@@ -3,7 +3,7 @@
 // Here each one is also handed to the program, and what is done to it in Windows comes back.
 (() => {
   const page = self === self.window, once = Symbol.for('mypwas');
-  if (page && (window !== window.top || !window.chrome?.webview || !window.ServiceWorkerRegistration) || self[once]) return;
+  if (page && (window !== window.top || !window.chrome?.webview) || self[once]) return;
   Object.defineProperty(self, once, { value: true });
 
   // A worker has no line to the program: its page passes the message on.
@@ -30,6 +30,17 @@
     } catch { return ''; }
   };
 
+  // The program shows some itself, such as those of new Notification() and of a new song. The pictures
+  // may need the app's sign-in, so it asks the page for them.
+  if (page) {
+    window.chrome.webview.addEventListener('message', async ({ data: m }) => {
+      if (m?.type !== 'pictures') return;
+      const [icon, image] = await Promise.all([picture(m.icon, 192), picture(m.image, 728)]);
+      tell({ type: 'pictures', id: m.id, icon, image });
+    });
+    if (!window.ServiceWorkerRegistration) return; // a site without https
+  }
+
   let close; // the engine's own, once ready
   const ready = () => {
     if (close || !self.ServiceWorkerRegistration) return;
@@ -53,6 +64,7 @@
     close = Notification.prototype.close;
     Notification.prototype.close = function () {
       close.call(this);
+      if (page) this.addEventListener('show', () => close.call(this), { once: true }); // too early, the engine forgets it
       const tag = tagOf.get.call(this);
       if (tag) inTurn(() => tell({ type: 'unnotify', tag }));
     };

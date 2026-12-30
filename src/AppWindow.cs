@@ -258,14 +258,33 @@ sealed partial class AppWindow : ChromeForm
         catch (Exception x) when (x is COMException or InvalidOperationException or ArgumentException) { Log.Write($"[{app.Id}] permissão: {x.Message}"); }
     }
 
-    void OnNotification(object? s, CoreWebView2NotificationReceivedEventArgs e)
+    async void OnNotification(object? s, CoreWebView2NotificationReceivedEventArgs e)
     {
         e.Handled = true;
+        if (Silenced) return;
         var n = e.Notification;
-        var notice = new Notice(n.Title, n.Body, n.Tag == "" ? Guid.NewGuid().ToString("N") : n.Tag) { Silent = n.IsSilent, Stay = n.RequiresInteraction };
-        if (!Notify(notice, "script", _ => { Reveal(); n.ReportClicked(); }, n.ReportClosed)) return;
-        n.CloseRequested += (_, _) => Toasts.Remove(app, notice.Tag, "script");
-        n.ReportShown();
+        var tag = n.Tag == "" ? Guid.NewGuid().ToString("N") : n.Tag;
+        var closed = false;
+        n.CloseRequested += (_, _) => { closed = true; Toasts.Remove(app, tag, "script"); };
+        n.ReportShown(); // the engine only passes on a close from here on, and the pictures can take a while
+        var (icon, image) = await Pictures(n.IconUri, n.BodyImageUri);
+        if (closed || IsDisposed) return;
+        var notice = new Notice(n.Title, n.Body, tag) { Silent = n.IsSilent, Stay = n.RequiresInteraction, Icon = icon, Image = image };
+        Notify(notice, "script", _ => { Reveal(); n.ReportClicked(); }, n.ReportClosed);
+    }
+
+    readonly Dictionary<string, TaskCompletionSource<(string, string)>> pictures = [];
+
+    /// <summary>Has the page fetch the pictures of a notification, as they may need its sign-in. Empty if it cannot, or takes too long.</summary>
+    async Task<(string Icon, string Image)> Pictures(string icon, string image)
+    {
+        if (icon == "" && image == "" || suspended || web.CoreWebView2 is not { } core || !app.SameOrigin(core.Source)) return ("", "");
+        var id = Guid.NewGuid().ToString("N");
+        var answer = pictures[id] = new();
+        core.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "pictures", id, icon, image }));
+        var done = await Task.WhenAny(answer.Task, Task.Delay(4000)) == answer.Task;
+        pictures.Remove(id);
+        return done ? await answer.Task : ("", "");
     }
 
     void OnMessage(object? s, CoreWebView2WebMessageReceivedEventArgs e)
@@ -281,7 +300,7 @@ sealed partial class AppWindow : ChromeForm
             {
                 case "theme": BarColor = m.GetProperty("rgb") is var c && c.ValueKind == JsonValueKind.Array ? Color.FromArgb(c[0].GetByte(), c[1].GetByte(), c[2].GetByte()) : Icons.Colour(app); foreach (var page in pages) page.BarColor = BarColor; break;
                 case "mini": mini = (new Size(m.GetProperty("width").GetInt32(), m.GetProperty("height").GetInt32()), Environment.TickCount64); break;
-                case "media": SetMedia(m.GetProperty("active").GetBoolean() ? new Media(Line(Get("title")), Line(Get("artist")), m.GetProperty("playing").GetBoolean(), m.GetProperty("previous").GetBoolean(), m.GetProperty("next").GetBoolean()) : null); break;
+                case "media": SetMedia(m.GetProperty("active").GetBoolean() ? new Media(Line(Get("title")), Line(Get("artist")), Get("cover"), m.GetProperty("playing").GetBoolean(), m.GetProperty("previous").GetBoolean(), m.GetProperty("next").GetBoolean()) : null); break;
                 case "badge": badgeFromPage = true; SetBadge(m.GetProperty("count").GetInt32()); break;
                 case "notify":
                     var (scope, tag, url) = (Get("scope"), Get("tag"), Get("url"));
@@ -290,6 +309,7 @@ sealed partial class AppWindow : ChromeForm
                     Notify(notice, "worker", action => Answer("click", action), () => Answer("close", ""));
                     void Answer(string what, string action) => OnNotice(what, scope, tag, action, url);
                     break;
+                case "pictures": if (pictures.TryGetValue(Get("id"), out var asked)) asked.TrySetResult((Get("icon"), Get("image"))); break;
                 case "unnotify": Toasts.Remove(app, Get("tag"), "worker"); break;
                 case "open" when Environment.TickCount64 - noticeClicked < 10_000: Reveal(); OpenLink(Get("url")); break; // only because the user pressed a notification
             }
@@ -318,12 +338,13 @@ sealed partial class AppWindow : ChromeForm
         else if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") OpenOutside(uri);
     }
 
-    bool Notify(Notice notice, string group, Action<string> clicked, Action closed)
+    bool Silenced => muted || Store.Settings.Quiet || !app.Notifications;
+
+    void Notify(Notice notice, string group, Action<string> clicked, Action closed)
     {
-        if (muted || Store.Settings.Quiet || !app.Notifications) return false;
+        if (Silenced) return;
         Lifetimes.Count(app.Id, l => l.Notifications++);
         Toasts.Show(app, notice, group, action => Later(() => clicked(action)), () => Later(closed));
-        return true;
 
         void Later(Action answer)
         {
@@ -440,14 +461,16 @@ sealed partial class AppWindow : ChromeForm
         if (media is { Playing: true } m && m.Title != "" && m.Title + "\n" + m.Artist != announced) songTimer.Start();
     }
 
-    void AnnounceSong()
+    async void AnnounceSong()
     {
         songTimer.Stop();
         if (media is not { Playing: true } m) return;
         Lifetimes.Count(app.Id, l => l.Songs++);
         announced = m.Title + "\n" + m.Artist;
         if (!app.Songs || muted || Store.Settings.Quiet || ActiveForm == this) return;
-        Toasts.Show(app, new Notice(m.Title, m.Artist, "song") { Silent = true }, "song", _ => BeginInvoke(Reveal));
+        var (cover, _) = await Pictures(m.Cover, "");
+        if (IsDisposed || media is not { } now || now.Title != m.Title || now.Artist != m.Artist) return; // already another
+        Toasts.Show(app, new Notice(m.Title, m.Artist, "song") { Silent = true, Icon = cover }, "song", _ => BeginInvoke(Reveal));
     }
 
     static string Line(string s) => string.Concat(s.Where(c => !char.IsControl(c))) is var t && t.Length > 200 ? t[..200] : t;

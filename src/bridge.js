@@ -39,9 +39,11 @@
       const song = ms.metadata, state = ms.playbackState, heard = [...players.keys()];
       const playing = state === 'none' ? heard.some((p) => !p.paused && !p.ended) : state === 'playing';
       const active = !!song && (heard.length > 0 || state !== 'none');
-      const m = { type: 'media', active, playing: active && playing, title: active ? String(song.title) : '', artist: active ? String(song.artist) : '', previous: !!handlers.previoustrack, next: !!handlers.nexttrack };
+      const m = { type: 'media', active, playing: active && playing, title: active ? String(song.title) : '', artist: active ? String(song.artist) : '', cover: active ? cover(song.artwork) : '', previous: !!handlers.previoustrack, next: !!handlers.nexttrack };
       if (JSON.stringify(m) !== sent) { sent = JSON.stringify(m); send(m); }
     };
+    /** The largest of the pictures. Without sizes, the last, where the best usually is. */
+    const cover = (list) => { let best = '', most = 0; for (const a of list) { const n = parseInt(a.sizes) || 0; if (n >= most) { most = n; best = a.src; } } return best; };
     const soon = () => { timer ||= setTimeout(tell, 100); };
     const wrap = (name) => {
       const own = Object.getOwnPropertyDescriptor(session, name);
